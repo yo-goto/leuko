@@ -1,0 +1,28 @@
+namespace guard.cli
+
+pub fn main() needs { std.sys.Stdio } fails {
+    std.sys.IoError, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, guard.core.identity.UnknownBase, guard.core.identity.UnknownHead,
+    guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, guard.core.identity.DuplicatePath, std.NotFound
+} {
+    let a = guard.core.identity.snapshot([
+        guard.core.identity.File { path: "app", content: "import './src/user'" },
+        guard.core.identity.File { path: "src/user", content: "export class User {}" },
+        guard.core.identity.File { path: "db", content: "export class Database {}" },
+    ], [guard.core.graph.edge("app", "src/user")])?
+    let b = guard.core.identity.snapshot([
+        guard.core.identity.File { path: "app", content: "import './domain/user'; import './db'" },
+        guard.core.identity.File { path: "domain/user", content: "export class User {}" },
+        guard.core.identity.File { path: "db", content: "export class Database {}" },
+    ], [guard.core.graph.edge("app", "domain/user"), guard.core.graph.edge("app", "db")])?
+    let d = guard.core.pipeline.diff_content(a, b, [])?
+    let idx = guard.core.analysis.by_module(d)?
+    std.sys.Stdio.write_out("Identity +${d.modules.added.len()} -${d.modules.removed.len()}\n")?
+    for p in d.modules.moved.keys() {
+        let to = d.modules.moved.get(p)?
+        std.sys.Stdio.write_out("Moved $p -> $to (exact content)\n")?
+    }
+    for e in d.added.values() {
+        std.sys.Stdio.write_out("Added ${e.source} -> ${e.target}\n")?
+    }
+    std.sys.Stdio.write_out("Affected modules: ${idx.rows.len()}\n")?
+}

@@ -1,4 +1,4 @@
-namespace guard.core
+namespace guard.core.analysis
 
 pub struct Neighbors {
     incoming: Vec<str>
@@ -16,14 +16,14 @@ pub struct Index {
     rows: Vec<Impact>
 }
 
-fn empty_row() -> Impact {
+priv fn empty_row() -> Impact {
     Impact {
         removed: Neighbors { incoming: [], outgoing: [] }
         added: Neighbors { incoming: [], outgoing: [] }
     }
 }
 
-fn register(mut idx: Index, m: Alignment, p: str, after: bool) fails { std.NotFound } {
+priv fn register(mut idx: Index, m: guard.core.identity.Alignment, p: str, after: bool) fails { std.NotFound } {
     let n = idx.rows.len()
     if after {
         if idx.head.contains(p) { return }
@@ -37,7 +37,7 @@ fn register(mut idx: Index, m: Alignment, p: str, after: bool) fails { std.NotFo
     idx.rows.push(empty_row())
 }
 
-pub fn by_module(d: Changes) -> Index fails { std.NotFound } {
+pub fn by_module(d: guard.core.diff.Changes) -> Index fails { std.NotFound } {
     let idx = Index { base: Map.new(), head: Map.new(), rows: [] }
     for p in d.modules.added.keys() { register(mut idx, d.modules, p, true)? }
     for p in d.modules.removed.keys() { register(mut idx, d.modules, p, false)? }

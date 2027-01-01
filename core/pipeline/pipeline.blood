@@ -1,0 +1,18 @@
+namespace guard.core.pipeline
+
+pub fn diff(base: guard.core.graph.Graph, head: guard.core.graph.Graph, pairs: Vec<guard.core.identity.Pair>) -> guard.core.diff.Changes fails {
+    guard.core.identity.UnknownBase, guard.core.identity.UnknownHead, guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget
+} {
+    let modules = guard.core.identity.align(base, head, pairs)?
+    guard.core.diff.compare(base, head, move modules)
+}
+
+pub fn diff_content(base: guard.core.identity.Snapshot, head: guard.core.identity.Snapshot, pairs: Vec<guard.core.identity.Pair>) -> guard.core.diff.Changes fails {
+    guard.core.identity.UnknownBase, guard.core.identity.UnknownHead, guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, std.NotFound
+} {
+    if base.graph.modules.len() == 0 || head.graph.modules.len() == 0 {
+        return diff(base.graph, head.graph, pairs)?
+    }
+    let modules = guard.core.identity.align_content(base, head, pairs)?
+    guard.core.diff.compare(base.graph, head.graph, move modules)
+}

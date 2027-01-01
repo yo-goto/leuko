@@ -1,6 +1,6 @@
 Package {
     name: "guard"
     version: "0.1.0"
-    entry: "guard.main"
+    entry: "guard.cli.main"
     test_deps: [Dep { name: "verify", source: .Blood }]
 }

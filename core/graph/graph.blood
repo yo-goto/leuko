@@ -1,4 +1,4 @@
-namespace guard.core
+namespace guard.core.graph
 
 pub struct Edge {
     source: str
@@ -17,7 +17,7 @@ pub fn edge(a: str, b: str) -> Edge {
     Edge { source: a.clone(), target: b.clone() }
 }
 
-fn id(e: Edge) -> str {
+pub fn id(e: Edge) -> str {
     "${e.source.len()}:${e.source}${e.target}"
 }
 
