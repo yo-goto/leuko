@@ -4,9 +4,11 @@ namespace guard.cli
 priv struct Rule { source: str, targets: Vec<str> }
 
 @derive(std.Json)
-priv struct Policy { allow: Vec<Rule> }
+priv struct Policy { allow: Vec<Rule>, cycles: std.Option<bool> }
 
-priv fn architecture(text: str) -> Vec<guard.core.graph.Edge> fails { std.json.Bad, guard.core.graph.InvalidPath } {
+priv struct Rules { allowed: Vec<guard.core.graph.Edge>, cycles: bool }
+
+priv fn architecture(text: str) -> Rules fails { std.json.Bad, guard.core.graph.InvalidPath } {
     let policy = std.json.decode<Policy>(text)?
     let rules = Vec.new<guard.core.graph.Edge>()
     for rule in policy.allow {
@@ -16,5 +18,5 @@ priv fn architecture(text: str) -> Vec<guard.core.graph.Edge> fails { std.json.B
             rules.push(guard.core.graph.edge(rule.source, target))
         }
     }
-    rules
+    Rules { allowed: move rules, cycles: policy.cycles ?? false }
 }

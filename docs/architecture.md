@@ -42,6 +42,16 @@ blood run -- check-diff dev --policy project.json
 
 To check another package, build the guard binary here and run it from that package's root with `blood map --deps --json | /path/to/guard check --policy project.json`. The Git comparison also requires `cli/check-diff.sh` in the working directory. CI uses the proposed merge's policy, so review changes to `guard.json` alongside dependency changes.
 
+## Detect dependency cycles
+
+Set `"cycles": true` alongside `"allow"` in the policy to reject cycles even when every edge is allowed. This repository enables the check. Omitting the key or setting it to false keeps direction-only checks.
+
+`check` reports each strongly connected component of two or more directories once. A line such as `Cycle: app, domain, storage` lists members in path order, not a traversal. The dependency summary counts forbidden directions separately. Either a forbidden direction or a reported cycle causes exit code 1.
+
+`check-new` and `check-diff` use both complete graphs. They report a head group if any two members were not mutually reachable in the base. Adding a member or merging two groups counts as new. Splitting or shrinking a group, or adding an internal edge, does not. The core analysis respects explicit path mappings. The CLI matches identical paths only.
+
+Run `./tests/cycle-cli.sh` to check all three commands against a temporary Git repository.
+
 ## Check newly added dependencies
 
 From the repository root, compare a local Git revision with the current working tree, including uncommitted Blood files.
@@ -65,7 +75,7 @@ blood map --deps --json | blood run -- check-new "$base"
 rm "$base"
 ```
 
-The summary counts added directory pairs only. The current allowlist applies to these pairs. Existing violations, removed dependencies and changes in reference counts do not fail this check. A renamed directory has a new path, so its dependencies are checked again. Both maps must pass the same validation as the full check. Use the full check to catch policy changes affecting unchanged edges.
+The dependency summary counts added directory pairs only. The current allowlist applies to these pairs. Existing violations, removed dependencies and changes in reference counts do not fail this check. A renamed directory has a new path, so its dependencies are checked again. Both maps must pass the same validation as the full check. Use the full check to catch policy changes affecting unchanged edges.
 
 ## Comparing two revisions
 
@@ -85,6 +95,6 @@ Run `blood run` for the demonstration. Verified with Blood 0.0.30 (#76630ce8).
 
 GitHub Actions runs Architecture Guard on pull requests and pushes to `dev` and `main`. The macOS runner verifies the SHA-256 digest of the Blood 0.0.30 archive before installation.
 
-For a pull request, `.github/check-pr.sh` compares the proposed merge with the exact base commit. A base without `package.blood` skips only the comparison, allowing the first package import. An unresolved base fails the job. Full verification runs even if the comparison fails, so existing violations also block a passing result. The Git integration test runs after successful checks.
+For a pull request, `.github/check-pr.sh` compares the proposed merge with the exact base commit. A base without `package.blood` skips only the comparison, allowing the first package import. An unresolved base fails the job. Full verification runs even if the comparison fails, so existing violations also block a passing result. The Git and cycle integration tests run after successful checks.
 
 Run `.github/check-pr.sh dev` from the repository root to reproduce the comparison against local dev.

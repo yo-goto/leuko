@@ -1,0 +1,112 @@
+namespace guard.core.analysis
+
+priv struct Vertex {
+    outgoing: Vec<u64>
+    incoming: Vec<u64>
+}
+
+@derive(Copy)
+priv struct Visit { node: u64, finish: bool }
+
+// Kosaraju's first pass records postorder without using the host call stack.
+priv fn postorder(nodes: Vec<Vertex>) -> Vec<u64> fails { std.NotFound } {
+    let seen = Map.new<u64, bool>()
+    let order = Vec.new<u64>()
+    let stack = Vec.new<Visit>()
+    for root in 0..nodes.len() {
+        if seen.contains(root) { continue }
+        stack.push(Visit { node: root, finish: false })
+        while stack.len() > 0 {
+            let visit = stack.pop()?
+            let n = visit.node
+            if visit.finish {
+                order.push(n)
+                continue
+            }
+            if seen.contains(n) { continue }
+            seen.insert(n, true)
+            stack.push(Visit { node: n, finish: true })
+            for next in nodes[n].outgoing {
+                if !seen.contains(next) { stack.push(Visit { node: next, finish: false }) }
+            }
+        }
+    }
+    order
+}
+
+pub struct Cycle { members: Vec<str> }
+
+pub fn cycles(graph: guard.core.graph.Graph) -> Vec<Cycle> fails { std.NotFound } {
+    let names = Vec.new<str>()
+    for p in graph.modules.keys() { names.push(p.clone()) }
+    names.sort()
+    let ids = Map.new<str, u64>()
+    let nodes = Vec.new<Vertex>()
+    for p in names {
+        ids.insert(p.clone(), nodes.len())
+        nodes.push(Vertex { outgoing: [], incoming: [] })
+    }
+    for e in graph.edges.values() {
+        let a = ids.get(e.source)?
+        let b = ids.get(e.target)?
+        nodes[a].outgoing.push(b)
+        nodes[b].incoming.push(a)
+    }
+    let order = postorder(nodes)?
+    let component = Map.new<u64, u64>()
+    let stack = Vec.new<u64>()
+    while order.len() > 0 {
+        let root = order.pop()?
+        if component.contains(root) { continue }
+        stack.push(root)
+        while stack.len() > 0 {
+            let n = stack.pop()?
+            if component.contains(n) { continue }
+            component.insert(n, root)
+            for prev in nodes[n].incoming { stack.push(prev) }
+        }
+    }
+    let groups = Vec.new<Cycle>()
+    let index = Map.new<u64, u64>()
+    for i in 0..names.len() {
+        let root = component.get(i)?
+        if !index.contains(root) {
+            index.insert(root, groups.len())
+            groups.push(Cycle { members: [] })
+        }
+        let j = index.get(root)?
+        groups[j].members.push(names[i].clone())
+    }
+    let result = Vec.new<Cycle>()
+    for group in groups {
+        if group.members.len() > 1 { result.push(group.clone()) }
+    }
+    result
+}
+
+// A head component is preserved exactly when all members came from one base component.
+priv fn preserved(group: Cycle, modules: guard.core.identity.Alignment, previous: Map<str, u64>) -> bool {
+    try {
+        let id = previous.get(modules.backward.get(group.members[0])?)?
+        for i in 1..group.members.len() {
+            let before = modules.backward.get(group.members[i])?
+            if previous.get(before)? != id { return false }
+        }
+        true
+    } catch {
+        std.NotFound { .. } => false,
+    }
+}
+
+pub fn new_cycles(base: guard.core.graph.Graph, head: guard.core.graph.Graph, modules: guard.core.identity.Alignment) -> Vec<Cycle> fails { std.NotFound } {
+    let old = cycles(base)?
+    let previous = Map.new<str, u64>()
+    for i in 0..old.len() {
+        for member in old[i].members { previous.insert(member.clone(), i) }
+    }
+    let result = Vec.new<Cycle>()
+    for group in cycles(head)? {
+        if !preserved(group, modules, previous) { result.push(group.clone()) }
+    }
+    result
+}

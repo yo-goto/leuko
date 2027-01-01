@@ -66,15 +66,27 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
     if args[0] == "check-new" {
         let base = guard.adapters.blood.parse(std.sys.Fs.read_text(args[1])?)?
         let changes = guard.core.pipeline.diff(base, graph, [])?
-        return report(changes.added.len(), guard.core.policy.forbidden_edges(changes.added, rules))?
+        let found = if rules.cycles { guard.core.analysis.new_cycles(base, graph, changes.modules)? } else { [] }
+        return report(changes.added.len(), guard.core.policy.forbidden_edges(changes.added, rules.allowed), found, rules.cycles)?
     }
-    report(graph.edges.len(), guard.core.policy.forbidden(graph, rules))?
+    let found = if rules.cycles { guard.core.analysis.cycles(graph)? } else { [] }
+    report(graph.edges.len(), guard.core.policy.forbidden(graph, rules.allowed), found, rules.cycles)?
 }
 
-priv fn report(count: u64, violations: Vec<guard.core.graph.Edge>) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+priv fn report(count: u64, violations: Vec<guard.core.graph.Edge>, groups: Vec<guard.core.analysis.Cycle>, enabled: bool) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     for e in violations {
         std.sys.Stdio.write_out("Forbidden: ${e.source} -> ${e.target}\n")?
     }
     std.sys.Stdio.write_out("Checked $count dependencies, ${violations.len()} violations\n")?
-    if violations.len() == 0 { 0 } else { 1 }
+    if enabled {
+        for group in groups {
+            std.sys.Stdio.write_out("Cycle: ${group.members[0]}")?
+            for i in 1..group.members.len() {
+                std.sys.Stdio.write_out(", ${group.members[i]}")?
+            }
+            std.sys.Stdio.write_out("\n")?
+        }
+        std.sys.Stdio.write_out("Cycle groups: ${groups.len()}\n")?
+    }
+    if violations.len() == 0 && groups.len() == 0 { 0 } else { 1 }
 }

@@ -36,3 +36,5 @@ jobs:
         run: ./verify.sh
       - name: Test Git comparison
         run: ./tests/git-diff.sh
+      - name: Test cycle detection
+        run: ./tests/cycle-cli.sh

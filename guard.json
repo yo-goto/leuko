@@ -1,8 +1,9 @@
 {
+  "cycles": true,
   "allow": [
     {"source": "core/identity", "targets": ["core/graph"]},
     {"source": "core/diff", "targets": ["core/graph", "core/identity"]},
-    {"source": "core/analysis", "targets": ["core/identity", "core/diff"]},
+    {"source": "core/analysis", "targets": ["core/graph", "core/identity", "core/diff"]},
     {"source": "core/pipeline", "targets": ["core/graph", "core/identity", "core/diff"]},
     {"source": "core/policy", "targets": ["core/graph"]},
     {"source": "adapters/blood", "targets": ["core/graph"]},

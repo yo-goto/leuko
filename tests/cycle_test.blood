@@ -1,0 +1,55 @@
+namespace guard.tests
+
+priv fn network(links: Vec<str>) -> guard.core.graph.Graph fails {
+    guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint
+} {
+    let paths = Vec.new<str>()
+    let edges = Vec.new<guard.core.graph.Edge>()
+    paths.push("isolated")
+    for link in links {
+        let ends = link.split("/")
+        paths.push(ends[0].clone())
+        paths.push(ends[1].clone())
+        edges.push(guard.core.graph.edge(ends[0], ends[1]))
+    }
+    guard.core.graph.build(paths, edges)?
+}
+
+test "groups_cycles_by_component" {
+    let dag = network(["a/b", "a/c", "b/c", "c/c"])?
+    assert guard.core.analysis.cycles(dag)?.len() == 0
+    let graph = network(["d/e", "e/d", "b/d", "c/a", "a/b", "b/c", "a/c", "z/z"])?
+    let groups = guard.core.analysis.cycles(graph)?
+    assert groups.len() == 2
+    assert groups[0].members == ["a", "b", "c"]
+    assert groups[1].members == ["d", "e"]
+}
+
+test "detects_new_mutual_reachability" {
+    let chain = network(["a/b", "b/c"])?
+    let ring = network(["a/b", "b/c", "c/a"])?
+    let closed = guard.core.analysis.new_cycles(chain, ring, guard.core.identity.align(chain, ring, [])?)?
+    assert closed.len() == 1 && closed[0].members == ["a", "b", "c"]
+    let pair = network(["a/b", "b/a"])?
+    assert guard.core.analysis.new_cycles(pair, ring, guard.core.identity.align(pair, ring, [])?)?.len() == 1
+    let split = network(["a/b", "b/a", "c/d", "d/c"])?
+    let merged = network(["a/b", "b/c", "c/d", "d/a"])?
+    let joined = guard.core.analysis.new_cycles(split, merged, guard.core.identity.align(split, merged, [])?)?
+    assert joined.len() == 1 && joined[0].members == ["a", "b", "c", "d"]
+}
+
+test "ignores_preserved_or_reduced_cycles" {
+    let base = network(["a/b", "b/c", "c/d", "d/a"])?
+    for head in [
+        network(["a/b", "b/c", "c/d", "d/a", "a/c"])?,
+        network(["a/b", "b/a"])?,
+        network(["a/b", "b/a", "c/d", "d/c"])?,
+        network(["a/b", "b/c"])?,
+    ] {
+        let m = guard.core.identity.align(base, head, [])?
+        assert guard.core.analysis.new_cycles(base, head, m)?.len() == 0
+    }
+    let moved = network(["x/b", "b/c", "c/d", "d/x"])?
+    let mapping = guard.core.identity.align(base, moved, [guard.core.identity.Pair { before: "a", after: "x" }])?
+    assert guard.core.analysis.new_cycles(base, moved, mapping)?.len() == 0
+}
