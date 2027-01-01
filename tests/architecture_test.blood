@@ -1,0 +1,28 @@
+namespace guard.tests
+
+test "checks_direction_and_excludes_package_internals" {
+    let graph = guard.adapters.blood.parse("{\"deps_total\":3,\"skipped\":0,\"deps\":[{\"from\":\"a\",\"to\":\"b\",\"count\":5},{\"from\":\"b\",\"to\":\"a\",\"count\":1},{\"from\":\".blood/pkgs/lib\",\"to\":\"other\",\"count\":2}]}")?
+    assert graph.edges.len() == 2
+    let bad = guard.core.policy.forbidden(graph, [guard.core.graph.edge("a", "b")])
+    assert bad.len() == 1
+    assert bad[0].source == "b" && bad[0].target == "a"
+}
+
+test "rejects_incomplete_maps" {
+    for text in [
+        "{\"deps_total\":0,\"skipped\":0,\"deps\":[]}",
+        "{\"deps_total\":1,\"skipped\":0,\"deps\":[]}",
+        "{\"deps_total\":1,\"skipped\":1,\"deps\":[{\"from\":\"a\",\"to\":\"b\",\"count\":1}]}",
+    ] {
+        let rejected = try {
+            let _ = guard.adapters.blood.parse(text)?
+            false
+        } catch {
+            guard.adapters.blood.IncompleteMap { .. } => true,
+            guard.core.graph.InvalidPath { .. } => false,
+            guard.core.graph.UnknownEndpoint { .. } => false,
+            std.json.Bad { .. } => false,
+        }
+        assert rejected
+    }
+}

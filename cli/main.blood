@@ -1,6 +1,6 @@
 namespace guard.cli
 
-pub fn main() needs { std.sys.Stdio } fails {
+priv fn demo() needs { std.sys.Stdio } fails {
     std.sys.IoError, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, guard.core.identity.UnknownBase, guard.core.identity.UnknownHead,
     guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, guard.core.identity.DuplicatePath, std.NotFound
 } {
@@ -25,4 +25,28 @@ pub fn main() needs { std.sys.Stdio } fails {
         std.sys.Stdio.write_out("Added ${e.source} -> ${e.target}\n")?
     }
     std.sys.Stdio.write_out("Affected modules: ${idx.rows.len()}\n")?
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails {
+    std.sys.IoError, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, guard.core.identity.UnknownBase, guard.core.identity.UnknownHead,
+    guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, guard.core.identity.DuplicatePath, std.NotFound,
+    std.json.Bad, std.Malformed, guard.adapters.blood.IncompleteMap
+} {
+    let args = std.os.args()
+    if args.len() == 0 {
+        demo()?
+        return 0
+    }
+    if args.len() != 1 || args[0] != "check" {
+        std.sys.Stdio.write_out("Usage: blood map --deps --json | blood run -- check\n")?
+        return 2
+    }
+    let text = std.sys.Stdio.read_all_bytes(16777216)?.to_str()?
+    let graph = guard.adapters.blood.parse(text)?
+    let violations = guard.core.policy.forbidden(graph, architecture())
+    for e in violations {
+        std.sys.Stdio.write_out("Forbidden: ${e.source} -> ${e.target}\n")?
+    }
+    std.sys.Stdio.write_out("Checked ${graph.edges.len()} dependencies, ${violations.len()} violations\n")?
+    if violations.len() == 0 { 0 } else { 1 }
 }

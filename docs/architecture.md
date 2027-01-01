@@ -1,6 +1,22 @@
 # Architecture Guard
 
-The executable in `main.blood` constructs a demonstration input and prints the result. The functions under `core/` share the `guard.core` namespace. They accept in-memory values and require no external I/O. File boundaries organize responsibilities within that namespace.
+The entry point in `cli/main.blood` handles standard I/O. Each directory under `core/` has its own namespace, such as `guard.core.graph`. Core functions take in-memory values and require no external I/O.
+
+## Check this repository
+
+Run from the package root in a shell supporting pipefail.
+
+```sh
+set -o pipefail
+blood check
+blood map --deps --json | blood run -- check
+```
+
+The adapter in `adapters/blood/` decodes the map and builds a graph of directed directory dependencies. It skips edges originating inside the package cache. It rejects empty local graphs, skipped inputs and mismatched dependency totals. The command accepts up to 16 MiB on standard input.
+
+The allowlist in `cli/rules.blood` describes direct dependencies. The evaluator in `core/policy/` reports each unlisted direction. A clean check exits with zero. A violation or invalid input returns a nonzero status. Run this check separately from the compiler.
+
+Only edges reported by Blood are visible. Blood 0.0.30 did not report references in the test files in our trial. The check cannot distinguish files in a single directory or detect isolated modules. It checks one revision at a time.
 
 ## Comparing two revisions
 

@@ -1,0 +1,11 @@
+namespace guard.cli
+
+test "graph_cannot_depend_on_identity" {
+    let graph = guard.core.graph.build(["core/graph", "core/identity"], [
+        guard.core.graph.edge("core/graph", "core/identity"),
+        guard.core.graph.edge("core/identity", "core/graph"),
+    ])?
+    let bad = guard.core.policy.forbidden(graph, architecture())
+    assert bad.len() == 1
+    assert bad[0].source == "core/graph" && bad[0].target == "core/identity"
+}
