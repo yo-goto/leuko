@@ -27,7 +27,7 @@ priv fn demo() needs { std.sys.Stdio } fails {
     std.sys.Stdio.write_out("Affected modules: ${idx.rows.len()}\n")?
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio } fails {
     std.sys.IoError, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, guard.core.identity.UnknownBase, guard.core.identity.UnknownHead,
     guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, guard.core.identity.DuplicatePath, std.NotFound,
     std.json.Bad, std.Malformed, guard.adapters.blood.IncompleteMap
@@ -37,9 +37,25 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
         demo()?
         return 0
     }
+    if args.len() == 2 && args[0] == "check-diff" {
+        let cmd = std.sys.Command {
+            program: "bash",
+            args: ["cli/check-diff.sh", std.sys.Process.self_path()?, args[1].clone()],
+            cwd: "",
+            stdout: .Inherit,
+            stderr: .Inherit,
+            timeout_ns: 0,
+        }
+        let output = std.sys.Process.run_status(cmd)?
+        return match output.status {
+            .Code { code } => code,
+            .Signal { .. } => 1,
+            .Unknown => 1,
+        }
+    }
     let compare = args.len() == 2 && args[0] == "check-new"
     if !compare && (args.len() != 1 || args[0] != "check") {
-        std.sys.Stdio.write_out("Usage: blood map --deps --json | blood run -- check\n       blood map --deps --json | blood run -- check-new BASE.json\n")?
+        std.sys.Stdio.write_out("Usage: blood map --deps --json | blood run -- check\n       blood map --deps --json | blood run -- check-new BASE.json\n       blood run -- check-diff REV\n")?
         return 2
     }
     let text = std.sys.Stdio.read_all_bytes(16777216)?.to_str()?

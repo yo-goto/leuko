@@ -21,7 +21,17 @@ Only edges reported by Blood are visible. Blood 0.0.30 did not report references
 
 ## Check newly added dependencies
 
-Save a map in the base checkout, then run the comparison in the head checkout with the same Blood version.
+From the repository root, compare a local Git revision with the current working tree, including uncommitted Blood files.
+
+```sh
+blood run -- check-diff dev
+```
+
+Use a branch, tag or commit ID. The command compares the specified commit directly, without computing a merge base. It invokes `cli/check-diff.sh` with Bash, extracts a Git archive with tar into a temporary directory and runs the installed Blood compiler on both trees. No checkout or fetch is needed. The base must contain a package that this compiler can map. Files excluded by Git archive and submodule contents are unavailable in the base. A missing revision or failed map returns a nonzero status.
+
+Run `./tests/git-diff.sh` for the integration test in a temporary Git repository.
+
+To compare a saved map manually, save it in the base checkout, then run the comparison in the head checkout with the same Blood version.
 
 ```sh
 set -eo pipefail
