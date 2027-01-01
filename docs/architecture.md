@@ -40,7 +40,25 @@ blood map --deps --json | blood run -- check-new base.json --policy project.json
 blood run -- check-diff dev --policy project.json
 ```
 
-To check another package, build the guard binary here and run it from that package's root with `blood map --deps --json | /path/to/guard check --policy project.json`. The Git comparison also requires `cli/check-diff.sh` in the working directory. CI uses the proposed merge's policy, so review changes to `guard.json` alongside dependency changes.
+### Standalone CLI
+
+Build from the Architecture Guard root with Blood 0.0.30 (#76630ce8). Copy only the resulting executable to a directory on your PATH.
+
+```sh
+blood build -o guard
+```
+
+Run these commands from the target Git repository's package root. Both the default `guard.json` and relative `--policy` paths resolve there. Use a trusted PATH with Blood, Git, Bash, tar, mktemp, mkdir and rm available for Git comparisons.
+
+```sh
+cd /path/to/another-package
+blood map --deps --json | guard check
+guard check-diff HEAD --policy "policies/team rules.json"
+```
+
+For a saved baseline, run `blood map --deps --json > ../base.json` before editing. After editing, run `blood map --deps --json | guard check-new ../base.json`.
+
+CI uses the proposed merge's policy, so review changes to `guard.json` alongside dependency changes.
 
 ## Detect dependency cycles
 
@@ -60,9 +78,9 @@ From the repository root, compare a local Git revision with the current working 
 blood run -- check-diff dev
 ```
 
-Use a branch, tag or commit ID. The command compares the specified commit directly, without computing a merge base. It invokes `cli/check-diff.sh` with Bash, extracts a Git archive with tar into a temporary directory and runs the installed Blood compiler on both trees. No checkout or fetch is needed. The base must contain a package that this compiler can map. Files excluded by Git archive and submodule contents are unavailable in the base. A missing revision or failed map returns a nonzero status.
+Use a branch, tag or commit ID. The command compares the specified commit directly, without computing a merge base. It runs an embedded Bash script, extracts a Git archive with tar into a temporary directory and runs the installed Blood compiler on both trees. The current map includes uncommitted changes. The temporary archive contents and maps are removed on exit. No checkout or fetch is needed. The base must contain a package that this compiler can map. Files excluded by Git archive and submodule contents are unavailable in the base. A missing revision or failed map returns a nonzero status.
 
-Run `./tests/git-diff.sh` for the integration test in a temporary Git repository.
+Run `./tests/git-diff.sh` for Git integration and `./tests/standalone-cli.sh` for standalone use in a separate package.
 
 To compare a saved map manually, save it in the base checkout, then run the comparison in the head checkout with the same Blood version.
 

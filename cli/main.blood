@@ -47,7 +47,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
     if args[0] == "check-diff" {
         let cmd = std.sys.Command {
             program: "bash",
-            args: ["cli/check-diff.sh", std.sys.Process.self_path()?, args[1].clone(), path.clone()],
+            args: ["-c", diff_script(), "guard", std.sys.Process.self_path()?, args[1].clone(), path.clone()],
             cwd: "",
             stdout: .Inherit,
             stderr: .Inherit,
@@ -89,4 +89,16 @@ priv fn report(count: u64, violations: Vec<guard.core.graph.Edge>, groups: Vec<g
         std.sys.Stdio.write_out("Cycle groups: ${groups.len()}\n")?
     }
     if violations.len() == 0 && groups.len() == 0 { 0 } else { 1 }
+}
+
+priv fn diff_script() -> str {
+    "set -euo pipefail
+commit=$$(git rev-parse --verify --end-of-options \"$$2^{commit}\")
+tmp=$$(mktemp -d)
+trap 'rm -rf -- \"$$tmp\"' EXIT
+mkdir \"$$tmp/base\"
+git archive \"$$commit\" | tar -x -C \"$$tmp/base\"
+(cd \"$$tmp/base\" && blood map --deps --json) > \"$$tmp/base.json\"
+blood map --deps --json > \"$$tmp/head.json\"
+\"$$1\" check-new \"$$tmp/base.json\" --policy \"$$3\" < \"$$tmp/head.json\"\n"
 }
