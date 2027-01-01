@@ -57,3 +57,11 @@ The summary counts added directory pairs only. The current allowlist applies to 
 `diff.blood` receives the resolved alignment. It translates both endpoints before checking for an edge in the opposite graph. Added edges use head paths and removed edges use base paths. A moved file can therefore change location without changing any edge. The impact index maps both paths to the same row.
 
 Run `blood run` for the demonstration. Verified with Blood 0.0.30 (#76630ce8).
+
+## Continuous integration
+
+GitHub Actions runs Architecture Guard on pull requests and pushes to `dev` and `main`. The macOS runner verifies the SHA-256 digest of the Blood 0.0.30 archive before installation.
+
+For a pull request, `.github/check-pr.sh` compares the proposed merge with the exact base commit. A base without `package.blood` skips only the comparison, allowing the first package import. An unresolved base fails the job. Full verification runs even if the comparison fails, so existing violations also block a passing result. The Git integration test runs after successful checks.
+
+Run `.github/check-pr.sh dev` from the repository root to reproduce the comparison against local dev.

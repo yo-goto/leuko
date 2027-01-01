@@ -1,0 +1,38 @@
+name: Architecture Guard
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Blood 0.0.30
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-macos-arm64.tar.gz -o blood.tgz
+          echo "302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed  blood.tgz" | shasum -a 256 -c -
+          mkdir toolchain
+          tar xzf blood.tgz -C toolchain
+          echo "$PWD/toolchain" >> "$GITHUB_PATH"
+      - name: Compare PR merge result with base
+        id: compare
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .github/check-pr.sh "$BASE_SHA"
+      - name: Verify package and all dependencies
+        if: success() || (failure() && steps.compare.outcome == 'failure')
+        run: ./verify.sh
+      - name: Test Git comparison
+        run: ./tests/git-diff.sh
