@@ -21,15 +21,19 @@ pub fn id(e: Edge) -> str {
     "${e.source.len()}:${e.source}${e.target}"
 }
 
+pub fn validate_path(p: str) fails { InvalidPath } {
+    for part in p.split("/") {
+        if part.is_empty() || part == "." || part == ".." || part.contains("\\") {
+            fail InvalidPath { path: p.clone() }
+        }
+    }
+}
+
 pub fn build(paths: Vec<str>, links: Vec<Edge>) -> Graph fails { InvalidPath, UnknownEndpoint } {
     let modules = Map.new<str, bool>()
     let edges = Map.new<str, Edge>()
     for p in paths {
-        for part in p.split("/") {
-            if part.is_empty() || part == "." || part == ".." || part.contains("\\") {
-                fail InvalidPath { path: p.clone() }
-            }
-        }
+        validate_path(p)?
         modules.insert(p.clone(), true)
     }
     for e in links {

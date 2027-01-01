@@ -1,0 +1,12 @@
+{
+  "allow": [
+    {"source": "core/identity", "targets": ["core/graph"]},
+    {"source": "core/diff", "targets": ["core/graph", "core/identity"]},
+    {"source": "core/analysis", "targets": ["core/identity", "core/diff"]},
+    {"source": "core/pipeline", "targets": ["core/graph", "core/identity", "core/diff"]},
+    {"source": "core/policy", "targets": ["core/graph"]},
+    {"source": "adapters/blood", "targets": ["core/graph"]},
+    {"source": "cli", "targets": ["adapters/blood", "core/graph", "core/identity", "core/pipeline", "core/analysis", "core/policy"]},
+    {"source": "tests", "targets": ["core/graph", "core/identity", "core/diff", "core/analysis", "core/pipeline", "core/policy", "adapters/blood"]}
+  ]
+}

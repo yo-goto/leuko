@@ -15,9 +15,32 @@ blood map --deps --json | blood run -- check
 
 The adapter in `adapters/blood/` decodes the map and builds a graph of directed directory dependencies. It skips edges originating inside the package cache. It rejects empty local graphs, skipped inputs and mismatched dependency totals. The command accepts up to 16 MiB on standard input.
 
-The allowlist in `cli/rules.blood` describes direct dependencies. The evaluator in `core/policy/` reports each unlisted direction. A clean check exits with zero. A violation or invalid input returns a nonzero status. Run this check separately from the compiler.
+The allowlist in `guard.json` describes direct dependencies. The evaluator in `core/policy/` reports each unlisted direction. A clean check exits with zero. A violation or invalid input returns a nonzero status. Run this check separately from the compiler.
 
 Only edges reported by Blood are visible. Blood 0.0.30 did not report references in the test files in our trial. The check cannot distinguish files in a single directory or detect isolated modules.
+
+## Configure dependency rules
+
+All three checks read `guard.json` from the working directory. Each entry permits direct imports from one source directory to the listed targets. Paths are exact, case-sensitive and relative to the package root. For example, this policy allows the application to use the domain and storage layers, and storage to use the domain layer.
+
+```json
+{
+  "allow": [
+    {"source": "app", "targets": ["domain", "storage"]},
+    {"source": "storage", "targets": ["domain"]}
+  ]
+}
+```
+
+Unlisted directions are forbidden. An empty allow array denies every edge. Append `--policy FILE` to replace the entire allowlist for one invocation. Missing files, invalid JSON and invalid directory paths fail the check.
+
+```sh
+blood map --deps --json | blood run -- check --policy project.json
+blood map --deps --json | blood run -- check-new base.json --policy project.json
+blood run -- check-diff dev --policy project.json
+```
+
+To check another package, build the guard binary here and run it from that package's root with `blood map --deps --json | /path/to/guard check --policy project.json`. The Git comparison also requires `cli/check-diff.sh` in the working directory. CI uses the proposed merge's policy, so review changes to `guard.json` alongside dependency changes.
 
 ## Check newly added dependencies
 

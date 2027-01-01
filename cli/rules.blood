@@ -1,22 +1,20 @@
 namespace guard.cli
 
-priv fn allow(mut rules: Vec<guard.core.graph.Edge>, source: str, targets: Vec<str>) {
-    for target in targets { rules.push(guard.core.graph.edge(source, target)) }
-}
+@derive(std.Json)
+priv struct Rule { source: str, targets: Vec<str> }
 
-priv fn architecture() -> Vec<guard.core.graph.Edge> {
+@derive(std.Json)
+priv struct Policy { allow: Vec<Rule> }
+
+priv fn architecture(text: str) -> Vec<guard.core.graph.Edge> fails { std.json.Bad, guard.core.graph.InvalidPath } {
+    let policy = std.json.decode<Policy>(text)?
     let rules = Vec.new<guard.core.graph.Edge>()
-    allow(mut rules, "core/identity", ["core/graph"])
-    allow(mut rules, "core/diff", ["core/graph", "core/identity"])
-    allow(mut rules, "core/analysis", ["core/identity", "core/diff"])
-    allow(mut rules, "core/pipeline", ["core/graph", "core/identity", "core/diff"])
-    allow(mut rules, "core/policy", ["core/graph"])
-    allow(mut rules, "adapters/blood", ["core/graph"])
-    allow(mut rules, "cli", [
-        "adapters/blood", "core/graph", "core/identity", "core/pipeline", "core/analysis", "core/policy"
-    ])
-    allow(mut rules, "tests", [
-        "core/graph", "core/identity", "core/diff", "core/analysis", "core/pipeline", "core/policy", "adapters/blood"
-    ])
+    for rule in policy.allow {
+        guard.core.graph.validate_path(rule.source)?
+        for target in rule.targets {
+            guard.core.graph.validate_path(target)?
+            rules.push(guard.core.graph.edge(rule.source, target))
+        }
+    }
     rules
 }

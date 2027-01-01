@@ -37,10 +37,17 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
         demo()?
         return 0
     }
-    if args.len() == 2 && args[0] == "check-diff" {
+    let required: u64 = if args[0] == "check" { 1 } else { 2 }
+    let custom = args.len() == required + 2 && args[required] == "--policy"
+    if (args.len() != required && !custom) || (args[0] != "check" && args[0] != "check-new" && args[0] != "check-diff") {
+        std.sys.Stdio.write_out("Usage: guard check [--policy FILE]\n       guard check-new BASE.json [--policy FILE]\n       guard check-diff REV [--policy FILE]\n")?
+        return 2
+    }
+    let path = if custom { args[required + 1].clone() } else { "guard.json" }
+    if args[0] == "check-diff" {
         let cmd = std.sys.Command {
             program: "bash",
-            args: ["cli/check-diff.sh", std.sys.Process.self_path()?, args[1].clone()],
+            args: ["cli/check-diff.sh", std.sys.Process.self_path()?, args[1].clone(), path.clone()],
             cwd: "",
             stdout: .Inherit,
             stderr: .Inherit,
@@ -53,19 +60,15 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
             .Unknown => 1,
         }
     }
-    let compare = args.len() == 2 && args[0] == "check-new"
-    if !compare && (args.len() != 1 || args[0] != "check") {
-        std.sys.Stdio.write_out("Usage: blood map --deps --json | blood run -- check\n       blood map --deps --json | blood run -- check-new BASE.json\n       blood run -- check-diff REV\n")?
-        return 2
-    }
+    let rules = architecture(std.sys.Fs.read_text(path)?)?
     let text = std.sys.Stdio.read_all_bytes(16777216)?.to_str()?
     let graph = guard.adapters.blood.parse(text)?
-    if compare {
+    if args[0] == "check-new" {
         let base = guard.adapters.blood.parse(std.sys.Fs.read_text(args[1])?)?
         let changes = guard.core.pipeline.diff(base, graph, [])?
-        return report(changes.added.len(), guard.core.policy.forbidden_edges(changes.added, architecture()))?
+        return report(changes.added.len(), guard.core.policy.forbidden_edges(changes.added, rules))?
     }
-    report(graph.edges.len(), guard.core.policy.forbidden(graph, architecture()))?
+    report(graph.edges.len(), guard.core.policy.forbidden(graph, rules))?
 }
 
 priv fn report(count: u64, violations: Vec<guard.core.graph.Edge>) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
