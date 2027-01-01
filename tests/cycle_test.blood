@@ -1,25 +1,25 @@
-namespace guard.tests
+namespace leuko.tests
 
-priv fn network(links: Vec<str>) -> guard.core.graph.Graph fails {
-    guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint
+priv fn network(links: Vec<str>) -> leuko.core.graph.Graph fails {
+    leuko.core.graph.InvalidPath, leuko.core.graph.UnknownEndpoint
 } {
     let paths = Vec.new<str>()
-    let edges = Vec.new<guard.core.graph.Edge>()
+    let edges = Vec.new<leuko.core.graph.Edge>()
     paths.push("isolated")
     for link in links {
         let ends = link.split("/")
         paths.push(ends[0].clone())
         paths.push(ends[1].clone())
-        edges.push(guard.core.graph.edge(ends[0], ends[1]))
+        edges.push(leuko.core.graph.edge(ends[0], ends[1]))
     }
-    guard.core.graph.build(paths, edges)?
+    leuko.core.graph.build(paths, edges)?
 }
 
 test "groups_cycles_by_component" {
     let dag = network(["a/b", "a/c", "b/c", "c/c"])?
-    assert guard.core.analysis.cycles(dag)?.len() == 0
+    assert leuko.core.analysis.cycles(dag)?.len() == 0
     let graph = network(["d/e", "e/d", "b/d", "c/a", "a/b", "b/c", "a/c", "z/z"])?
-    let groups = guard.core.analysis.cycles(graph)?
+    let groups = leuko.core.analysis.cycles(graph)?
     assert groups.len() == 2
     assert groups[0].members == ["a", "b", "c"]
     assert groups[1].members == ["d", "e"]
@@ -28,13 +28,13 @@ test "groups_cycles_by_component" {
 test "detects_new_mutual_reachability" {
     let chain = network(["a/b", "b/c"])?
     let ring = network(["a/b", "b/c", "c/a"])?
-    let closed = guard.core.analysis.new_cycles(chain, ring, guard.core.identity.align(chain, ring, [])?)?
+    let closed = leuko.core.analysis.new_cycles(chain, ring, leuko.core.identity.align(chain, ring, [])?)?
     assert closed.len() == 1 && closed[0].members == ["a", "b", "c"]
     let pair = network(["a/b", "b/a"])?
-    assert guard.core.analysis.new_cycles(pair, ring, guard.core.identity.align(pair, ring, [])?)?.len() == 1
+    assert leuko.core.analysis.new_cycles(pair, ring, leuko.core.identity.align(pair, ring, [])?)?.len() == 1
     let split = network(["a/b", "b/a", "c/d", "d/c"])?
     let merged = network(["a/b", "b/c", "c/d", "d/a"])?
-    let joined = guard.core.analysis.new_cycles(split, merged, guard.core.identity.align(split, merged, [])?)?
+    let joined = leuko.core.analysis.new_cycles(split, merged, leuko.core.identity.align(split, merged, [])?)?
     assert joined.len() == 1 && joined[0].members == ["a", "b", "c", "d"]
 }
 
@@ -46,10 +46,10 @@ test "ignores_preserved_or_reduced_cycles" {
         network(["a/b", "b/a", "c/d", "d/c"])?,
         network(["a/b", "b/c"])?,
     ] {
-        let m = guard.core.identity.align(base, head, [])?
-        assert guard.core.analysis.new_cycles(base, head, m)?.len() == 0
+        let m = leuko.core.identity.align(base, head, [])?
+        assert leuko.core.analysis.new_cycles(base, head, m)?.len() == 0
     }
     let moved = network(["x/b", "b/c", "c/d", "d/x"])?
-    let mapping = guard.core.identity.align(base, moved, [guard.core.identity.Pair { before: "a", after: "x" }])?
-    assert guard.core.analysis.new_cycles(base, moved, mapping)?.len() == 0
+    let mapping = leuko.core.identity.align(base, moved, [leuko.core.identity.Pair { before: "a", after: "x" }])?
+    assert leuko.core.analysis.new_cycles(base, moved, mapping)?.len() == 0
 }

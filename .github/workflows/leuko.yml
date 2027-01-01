@@ -1,4 +1,4 @@
-name: Architecture Guard
+name: Leuko
 
 on:
   pull_request:

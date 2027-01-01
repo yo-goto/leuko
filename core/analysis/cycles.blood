@@ -1,4 +1,4 @@
-namespace guard.core.analysis
+namespace leuko.core.analysis
 
 priv struct Vertex {
     outgoing: Vec<u64>
@@ -36,7 +36,7 @@ priv fn postorder(nodes: Vec<Vertex>) -> Vec<u64> fails { std.NotFound } {
 
 pub struct Cycle { members: Vec<str> }
 
-pub fn cycles(graph: guard.core.graph.Graph) -> Vec<Cycle> fails { std.NotFound } {
+pub fn cycles(graph: leuko.core.graph.Graph) -> Vec<Cycle> fails { std.NotFound } {
     let names = Vec.new<str>()
     for p in graph.modules.keys() { names.push(p.clone()) }
     names.sort()
@@ -85,7 +85,7 @@ pub fn cycles(graph: guard.core.graph.Graph) -> Vec<Cycle> fails { std.NotFound 
 }
 
 // A head component is preserved exactly when all members came from one base component.
-priv fn preserved(group: Cycle, modules: guard.core.identity.Alignment, previous: Map<str, u64>) -> bool {
+priv fn preserved(group: Cycle, modules: leuko.core.identity.Alignment, previous: Map<str, u64>) -> bool {
     try {
         let id = previous.get(modules.backward.get(group.members[0])?)?
         for i in 1..group.members.len() {
@@ -98,7 +98,7 @@ priv fn preserved(group: Cycle, modules: guard.core.identity.Alignment, previous
     }
 }
 
-pub fn new_cycles(base: guard.core.graph.Graph, head: guard.core.graph.Graph, modules: guard.core.identity.Alignment) -> Vec<Cycle> fails { std.NotFound } {
+pub fn new_cycles(base: leuko.core.graph.Graph, head: leuko.core.graph.Graph, modules: leuko.core.identity.Alignment) -> Vec<Cycle> fails { std.NotFound } {
     let old = cycles(base)?
     let previous = Map.new<str, u64>()
     for i in 0..old.len() {

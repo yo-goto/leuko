@@ -1,4 +1,4 @@
-namespace guard.adapters.blood
+namespace leuko.adapters.blood
 
 @derive(std.Json)
 priv struct Dependency { from: str, to: str, count: u64 }
@@ -9,20 +9,20 @@ priv struct Report { deps: Vec<Dependency>, deps_total: u64, skipped: u64 }
 @derive(Copy)
 pub struct IncompleteMap {}
 
-pub fn parse(text: str) -> guard.core.graph.Graph fails {
-    std.json.Bad, IncompleteMap, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint
+pub fn parse(text: str) -> leuko.core.graph.Graph fails {
+    std.json.Bad, IncompleteMap, leuko.core.graph.InvalidPath, leuko.core.graph.UnknownEndpoint
 } {
     let report = std.json.decode<Report>(text)?
     if report.skipped != 0 || report.deps_total != report.deps.len() { fail IncompleteMap {} }
     let paths = Vec.new<str>()
-    let links = Vec.new<guard.core.graph.Edge>()
+    let links = Vec.new<leuko.core.graph.Edge>()
     for dep in report.deps {
         if dep.from.starts_with(".blood/pkgs/") { continue }
         if dep.count == 0 { fail IncompleteMap {} }
         paths.push(dep.from.clone())
         paths.push(dep.to.clone())
-        links.push(guard.core.graph.edge(dep.from, dep.to))
+        links.push(leuko.core.graph.edge(dep.from, dep.to))
     }
     if links.len() == 0 { fail IncompleteMap {} }
-    guard.core.graph.build(paths, links)?
+    leuko.core.graph.build(paths, links)?
 }

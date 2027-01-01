@@ -1,57 +1,57 @@
-namespace guard.tests
+namespace leuko.tests
 
 test "ignores_order_and_duplicates" {
-    let g = guard.core.graph.build(["a", "a"], [guard.core.graph.edge("a", "a"), guard.core.graph.edge("a", "a")])?
+    let g = leuko.core.graph.build(["a", "a"], [leuko.core.graph.edge("a", "a"), leuko.core.graph.edge("a", "a")])?
     assert g.edges.len() == 1
 }
 
 test "rejects_invalid_graph" {
     for p in ["", "/a", "a/", "a//b", ".", "a/../b", "a\\b"] {
         let rejected = try {
-            let _ = guard.core.graph.build([p.clone()], [])?
+            let _ = leuko.core.graph.build([p.clone()], [])?
             false
         } catch {
-            guard.core.graph.InvalidPath { .. } => true,
-            guard.core.graph.UnknownEndpoint { .. } => false,
+            leuko.core.graph.InvalidPath { .. } => true,
+            leuko.core.graph.UnknownEndpoint { .. } => false,
         }
         assert rejected
     }
     let missing = try {
-        let _ = guard.core.graph.build(["a"], [guard.core.graph.edge("a", "b")])?
+        let _ = leuko.core.graph.build(["a"], [leuko.core.graph.edge("a", "b")])?
         false
     } catch {
-        guard.core.graph.UnknownEndpoint { .. } => true,
-        guard.core.graph.InvalidPath { .. } => false,
+        leuko.core.graph.UnknownEndpoint { .. } => true,
+        leuko.core.graph.InvalidPath { .. } => false,
     }
     assert missing
 }
 
 test "handles_path_reuse" {
-    let a = guard.core.graph.build(["a"], [])?
-    let b = guard.core.graph.build(["a", "b"], [])?
-    let m = guard.core.identity.align(a, b, [guard.core.identity.Pair { before: "a", after: "b" }])?
+    let a = leuko.core.graph.build(["a"], [])?
+    let b = leuko.core.graph.build(["a", "b"], [])?
+    let m = leuko.core.identity.align(a, b, [leuko.core.identity.Pair { before: "a", after: "b" }])?
     assert m.added.contains("a")
     assert m.moved.contains("a")
 }
 
 test "separates_move_and_rewire" {
-    let a = guard.core.graph.build(["app", "src/user", "log", "db"], [guard.core.graph.edge("app", "src/user"), guard.core.graph.edge("src/user", "log")])?
-    let b = guard.core.graph.build(["app", "domain/user", "log", "db"], [guard.core.graph.edge("app", "domain/user"), guard.core.graph.edge("domain/user", "log"), guard.core.graph.edge("domain/user", "db")])?
-    let d = guard.core.pipeline.diff(a, b, [guard.core.identity.Pair { before: "src/user", after: "domain/user" }])?
+    let a = leuko.core.graph.build(["app", "src/user", "log", "db"], [leuko.core.graph.edge("app", "src/user"), leuko.core.graph.edge("src/user", "log")])?
+    let b = leuko.core.graph.build(["app", "domain/user", "log", "db"], [leuko.core.graph.edge("app", "domain/user"), leuko.core.graph.edge("domain/user", "log"), leuko.core.graph.edge("domain/user", "db")])?
+    let d = leuko.core.pipeline.diff(a, b, [leuko.core.identity.Pair { before: "src/user", after: "domain/user" }])?
     assert d.modules.moved.len() == 1
     assert d.modules.added.len() == 0 && d.modules.removed.len() == 0
-    assert d.added.len() == 1 && d.added.contains(guard.core.graph.id(guard.core.graph.edge("domain/user", "db")))
+    assert d.added.len() == 1 && d.added.contains(leuko.core.graph.id(leuko.core.graph.edge("domain/user", "db")))
     assert d.removed.len() == 0
-    let raw = guard.core.pipeline.diff(a, b, [])?
+    let raw = leuko.core.pipeline.diff(a, b, [])?
     assert raw.added.len() == 3 && raw.removed.len() == 2
     assert raw.modules.added.len() == 1 && raw.modules.removed.len() == 1
 }
 
 test "detects_rewired_dependency" {
     let paths: Vec<str> = ["ui", "service", "db"]
-    let a = guard.core.graph.build(paths, [guard.core.graph.edge("ui", "service"), guard.core.graph.edge("service", "db")])?
-    let b = guard.core.graph.build(paths, [guard.core.graph.edge("ui", "db"), guard.core.graph.edge("service", "db")])?
-    let idx = guard.core.analysis.by_module(guard.core.pipeline.diff(a, b, [])?)?
+    let a = leuko.core.graph.build(paths, [leuko.core.graph.edge("ui", "service"), leuko.core.graph.edge("service", "db")])?
+    let b = leuko.core.graph.build(paths, [leuko.core.graph.edge("ui", "db"), leuko.core.graph.edge("service", "db")])?
+    let idx = leuko.core.analysis.by_module(leuko.core.pipeline.diff(a, b, [])?)?
     assert idx.rows.len() == 3
     let ui = idx.head.get("ui")?
     assert idx.rows[ui].added.outgoing[0] == "db"
@@ -61,76 +61,76 @@ test "detects_rewired_dependency" {
 }
 
 test "prioritizes_explicit_swaps" {
-    let a = guard.core.graph.build(["a", "b", "old"], [guard.core.graph.edge("a", "b")])?
-    let b = guard.core.graph.build(["a", "b", "new"], [guard.core.graph.edge("b", "a")])?
-    let d = guard.core.pipeline.diff(a, b, [guard.core.identity.Pair { before: "a", after: "b" }, guard.core.identity.Pair { before: "b", after: "a" }])?
+    let a = leuko.core.graph.build(["a", "b", "old"], [leuko.core.graph.edge("a", "b")])?
+    let b = leuko.core.graph.build(["a", "b", "new"], [leuko.core.graph.edge("b", "a")])?
+    let d = leuko.core.pipeline.diff(a, b, [leuko.core.identity.Pair { before: "a", after: "b" }, leuko.core.identity.Pair { before: "b", after: "a" }])?
     assert d.added.len() == 0 && d.removed.len() == 0
-    let idx = guard.core.analysis.by_module(d)?
+    let idx = leuko.core.analysis.by_module(d)?
     assert idx.rows.len() == 4
     assert idx.base.get("a")? == idx.head.get("b")?
     assert idx.base.contains("old") && idx.head.contains("new")
 }
 
 test "rejects_invalid_mapping" {
-    let g = guard.core.graph.build(["a", "b"], [])?
+    let g = leuko.core.graph.build(["a", "b"], [])?
     let rejected = try {
-        let _ = guard.core.pipeline.diff(g, g, [guard.core.identity.Pair { before: "a", after: "b" }, guard.core.identity.Pair { before: "b", after: "b" }])?
+        let _ = leuko.core.pipeline.diff(g, g, [leuko.core.identity.Pair { before: "a", after: "b" }, leuko.core.identity.Pair { before: "b", after: "b" }])?
         false
     } catch {
-        guard.core.identity.ConflictingTarget { .. } => true,
-        guard.core.identity.ConflictingSource { .. } => false,
-        guard.core.identity.UnknownBase { .. } => false,
-        guard.core.identity.UnknownHead { .. } => false,
+        leuko.core.identity.ConflictingTarget { .. } => true,
+        leuko.core.identity.ConflictingSource { .. } => false,
+        leuko.core.identity.UnknownBase { .. } => false,
+        leuko.core.identity.UnknownHead { .. } => false,
     }
     assert rejected
 }
 
-priv fn sample_graph(mask: u64, name: str) -> guard.core.graph.Graph fails { guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint } {
-    let links = Vec.new<guard.core.graph.Edge>()
-    if mask % 2 == 1 { links.push(guard.core.graph.edge("a", "a")) }
-    if (mask / 2) % 2 == 1 { links.push(guard.core.graph.edge("a", name)) }
-    if (mask / 4) % 2 == 1 { links.push(guard.core.graph.edge(name, "a")) }
-    if (mask / 8) % 2 == 1 { links.push(guard.core.graph.edge(name, name)) }
-    guard.core.graph.build(["a", name.clone()], links)?
+priv fn sample_graph(mask: u64, name: str) -> leuko.core.graph.Graph fails { leuko.core.graph.InvalidPath, leuko.core.graph.UnknownEndpoint } {
+    let links = Vec.new<leuko.core.graph.Edge>()
+    if mask % 2 == 1 { links.push(leuko.core.graph.edge("a", "a")) }
+    if (mask / 2) % 2 == 1 { links.push(leuko.core.graph.edge("a", name)) }
+    if (mask / 4) % 2 == 1 { links.push(leuko.core.graph.edge(name, "a")) }
+    if (mask / 8) % 2 == 1 { links.push(leuko.core.graph.edge(name, name)) }
+    leuko.core.graph.build(["a", name.clone()], links)?
 }
 
 priv fn laws(x: u64, y: u64) -> bool {
     try {
         let a = sample_graph(x, "old")?
         let b = sample_graph(y, "new")?
-        let same = guard.core.pipeline.diff(a, a, [])?
-        let d = guard.core.pipeline.diff(a, b, [guard.core.identity.Pair { before: "old", after: "new" }])?
-        let r = guard.core.pipeline.diff(b, a, [guard.core.identity.Pair { before: "new", after: "old" }])?
+        let same = leuko.core.pipeline.diff(a, a, [])?
+        let d = leuko.core.pipeline.diff(a, b, [leuko.core.identity.Pair { before: "old", after: "new" }])?
+        let r = leuko.core.pipeline.diff(b, a, [leuko.core.identity.Pair { before: "new", after: "old" }])?
         let ok = same.added.len() == 0 && same.removed.len() == 0 && same.modules.moved.len() == 0
         ok = ok && d.added.len() == r.removed.len() && d.removed.len() == r.added.len()
-        let restored = Vec.new<guard.core.graph.Edge>()
+        let restored = Vec.new<leuko.core.graph.Edge>()
         for e in a.edges.values() {
-            if d.removed.contains(guard.core.graph.id(e)) {
-                ok = ok && r.added.contains(guard.core.graph.id(e))
+            if d.removed.contains(leuko.core.graph.id(e)) {
+                ok = ok && r.added.contains(leuko.core.graph.id(e))
             } else {
-                restored.push(guard.core.graph.edge(d.modules.forward.get(e.source)?, d.modules.forward.get(e.target)?))
+                restored.push(leuko.core.graph.edge(d.modules.forward.get(e.source)?, d.modules.forward.get(e.target)?))
             }
         }
         for e in d.added.values() {
-            ok = ok && r.removed.contains(guard.core.graph.id(e))
-            restored.push(guard.core.graph.edge(e.source, e.target))
+            ok = ok && r.removed.contains(leuko.core.graph.id(e))
+            restored.push(leuko.core.graph.edge(e.source, e.target))
         }
         let paths = Vec.new<str>()
         for p in a.modules.keys() {
             if !d.modules.removed.contains(p) { paths.push(d.modules.forward.get(p)?.clone()) }
         }
         for p in d.modules.added.keys() { paths.push(p.clone()) }
-        let result = guard.core.graph.build(paths, restored)?
+        let result = leuko.core.graph.build(paths, restored)?
         for k in b.edges.keys() { ok = ok && result.edges.contains(k) }
         for p in b.modules.keys() { ok = ok && result.modules.contains(p) }
         ok && result.edges.len() == b.edges.len() && result.modules.len() == b.modules.len()
     } catch {
-        guard.core.graph.InvalidPath { .. } => false,
-        guard.core.graph.UnknownEndpoint { .. } => false,
-        guard.core.identity.UnknownBase { .. } => false,
-        guard.core.identity.UnknownHead { .. } => false,
-        guard.core.identity.ConflictingSource { .. } => false,
-        guard.core.identity.ConflictingTarget { .. } => false,
+        leuko.core.graph.InvalidPath { .. } => false,
+        leuko.core.graph.UnknownEndpoint { .. } => false,
+        leuko.core.identity.UnknownBase { .. } => false,
+        leuko.core.identity.UnknownHead { .. } => false,
+        leuko.core.identity.ConflictingSource { .. } => false,
+        leuko.core.identity.ConflictingTarget { .. } => false,
         std.NotFound { .. } => false,
     }
 }
@@ -144,10 +144,10 @@ test "diff_round_trip" {
 }
 
 test "removes_incident_edges" {
-    let a = guard.core.graph.build(["a", "b"], [guard.core.graph.edge("a", "b"), guard.core.graph.edge("b", "a"), guard.core.graph.edge("b", "b")])?
-    let b = guard.core.graph.build(["a"], [])?
-    let d = guard.core.pipeline.diff(a, b, [])?
-    let idx = guard.core.analysis.by_module(d)?
+    let a = leuko.core.graph.build(["a", "b"], [leuko.core.graph.edge("a", "b"), leuko.core.graph.edge("b", "a"), leuko.core.graph.edge("b", "b")])?
+    let b = leuko.core.graph.build(["a"], [])?
+    let d = leuko.core.pipeline.diff(a, b, [])?
+    let idx = leuko.core.analysis.by_module(d)?
     let i = idx.base.get("b")?
     assert d.removed.len() == 3 && d.modules.removed.contains("b")
     assert idx.rows[i].removed.incoming.len() == 2
@@ -155,67 +155,67 @@ test "removes_incident_edges" {
 }
 
 test "preserves_direction_and_loops" {
-    let a = guard.core.graph.build(["a", "b"], [guard.core.graph.edge("a", "b")])?
-    let b = guard.core.graph.build(["b", "a"], [guard.core.graph.edge("b", "a"), guard.core.graph.edge("a", "a")])?
-    let d = guard.core.pipeline.diff(a, b, [])?
-    assert d.removed.contains(guard.core.graph.id(guard.core.graph.edge("a", "b")))
-    assert d.added.contains(guard.core.graph.id(guard.core.graph.edge("b", "a"))) && d.added.contains(guard.core.graph.id(guard.core.graph.edge("a", "a")))
+    let a = leuko.core.graph.build(["a", "b"], [leuko.core.graph.edge("a", "b")])?
+    let b = leuko.core.graph.build(["b", "a"], [leuko.core.graph.edge("b", "a"), leuko.core.graph.edge("a", "a")])?
+    let d = leuko.core.pipeline.diff(a, b, [])?
+    assert d.removed.contains(leuko.core.graph.id(leuko.core.graph.edge("a", "b")))
+    assert d.added.contains(leuko.core.graph.id(leuko.core.graph.edge("b", "a"))) && d.added.contains(leuko.core.graph.id(leuko.core.graph.edge("a", "a")))
 }
 
 test "preserves_topology_on_move" {
-    let a = guard.core.graph.build(["x", "y", "z"], [guard.core.graph.edge("x", "y")])?
-    let b = guard.core.graph.build(["a", "b", "c"], [guard.core.graph.edge("a", "b")])?
-    let d = guard.core.pipeline.diff(a, b, [
-        guard.core.identity.Pair { before: "x", after: "a" },
-        guard.core.identity.Pair { before: "y", after: "b" },
-        guard.core.identity.Pair { before: "z", after: "c" },
+    let a = leuko.core.graph.build(["x", "y", "z"], [leuko.core.graph.edge("x", "y")])?
+    let b = leuko.core.graph.build(["a", "b", "c"], [leuko.core.graph.edge("a", "b")])?
+    let d = leuko.core.pipeline.diff(a, b, [
+        leuko.core.identity.Pair { before: "x", after: "a" },
+        leuko.core.identity.Pair { before: "y", after: "b" },
+        leuko.core.identity.Pair { before: "z", after: "c" },
     ])?
     assert d.added.len() == 0 && d.removed.len() == 0
     assert d.modules.moved.len() == 3
-    assert guard.core.analysis.by_module(d)?.rows.len() == 3
+    assert leuko.core.analysis.by_module(d)?.rows.len() == 3
 }
 
 
 test "rejects_ConflictingSource" {
-    let g = guard.core.graph.build(["a", "b"], [])?
+    let g = leuko.core.graph.build(["a", "b"], [])?
     let rejected = try {
-        let _ = guard.core.pipeline.diff(g, g, [guard.core.identity.Pair { before: "a", after: "b" }, guard.core.identity.Pair { before: "a", after: "a" }])?
+        let _ = leuko.core.pipeline.diff(g, g, [leuko.core.identity.Pair { before: "a", after: "b" }, leuko.core.identity.Pair { before: "a", after: "a" }])?
         false
     } catch {
-        guard.core.identity.ConflictingTarget { .. } => false,
-        guard.core.identity.ConflictingSource { .. } => true,
-        guard.core.identity.UnknownBase { .. } => false,
-        guard.core.identity.UnknownHead { .. } => false,
+        leuko.core.identity.ConflictingTarget { .. } => false,
+        leuko.core.identity.ConflictingSource { .. } => true,
+        leuko.core.identity.UnknownBase { .. } => false,
+        leuko.core.identity.UnknownHead { .. } => false,
     }
     assert rejected
 }
 
 
 test "rejects_UnknownBase" {
-    let g = guard.core.graph.build(["a", "b"], [])?
+    let g = leuko.core.graph.build(["a", "b"], [])?
     let rejected = try {
-        let _ = guard.core.pipeline.diff(g, g, [guard.core.identity.Pair { before: "a", after: "b" }, guard.core.identity.Pair { before: "x", after: "a" }])?
+        let _ = leuko.core.pipeline.diff(g, g, [leuko.core.identity.Pair { before: "a", after: "b" }, leuko.core.identity.Pair { before: "x", after: "a" }])?
         false
     } catch {
-        guard.core.identity.ConflictingTarget { .. } => false,
-        guard.core.identity.ConflictingSource { .. } => false,
-        guard.core.identity.UnknownBase { .. } => true,
-        guard.core.identity.UnknownHead { .. } => false,
+        leuko.core.identity.ConflictingTarget { .. } => false,
+        leuko.core.identity.ConflictingSource { .. } => false,
+        leuko.core.identity.UnknownBase { .. } => true,
+        leuko.core.identity.UnknownHead { .. } => false,
     }
     assert rejected
 }
 
 
 test "rejects_UnknownHead" {
-    let g = guard.core.graph.build(["a", "b"], [])?
+    let g = leuko.core.graph.build(["a", "b"], [])?
     let rejected = try {
-        let _ = guard.core.pipeline.diff(g, g, [guard.core.identity.Pair { before: "a", after: "b" }, guard.core.identity.Pair { before: "b", after: "x" }])?
+        let _ = leuko.core.pipeline.diff(g, g, [leuko.core.identity.Pair { before: "a", after: "b" }, leuko.core.identity.Pair { before: "b", after: "x" }])?
         false
     } catch {
-        guard.core.identity.ConflictingTarget { .. } => false,
-        guard.core.identity.ConflictingSource { .. } => false,
-        guard.core.identity.UnknownBase { .. } => false,
-        guard.core.identity.UnknownHead { .. } => true,
+        leuko.core.identity.ConflictingTarget { .. } => false,
+        leuko.core.identity.ConflictingSource { .. } => false,
+        leuko.core.identity.UnknownBase { .. } => false,
+        leuko.core.identity.UnknownHead { .. } => true,
     }
     assert rejected
 }

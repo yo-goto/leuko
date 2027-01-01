@@ -1,17 +1,17 @@
-namespace guard.core.identity
+namespace leuko.core.identity
 
 pub struct File { path: str, content: str }
 pub struct DuplicatePath { path: str }
 
 pub struct Snapshot {
-    graph: guard.core.graph.Graph
+    graph: leuko.core.graph.Graph
     contents: Map<str, str>
     unique: Map<str, str>
     repeated: Map<str, bool>
 }
 
-pub fn snapshot(files: Vec<File>, links: Vec<guard.core.graph.Edge>) -> Snapshot fails {
-    guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, DuplicatePath
+pub fn snapshot(files: Vec<File>, links: Vec<leuko.core.graph.Edge>) -> Snapshot fails {
+    leuko.core.graph.InvalidPath, leuko.core.graph.UnknownEndpoint, DuplicatePath
 } {
     let contents = Map.new<str, str>()
     let unique = Map.new<str, str>()
@@ -26,7 +26,7 @@ pub fn snapshot(files: Vec<File>, links: Vec<guard.core.graph.Edge>) -> Snapshot
             unique.insert(file.content.clone(), file.path.clone())
         }
     }
-    let graph = guard.core.graph.build(contents.keys(), links)?
+    let graph = leuko.core.graph.build(contents.keys(), links)?
     Snapshot { graph, contents, unique, repeated }
 }
 

@@ -1,21 +1,21 @@
-namespace guard.cli
+namespace leuko.cli
 
 priv fn demo() needs { std.sys.Stdio } fails {
-    std.sys.IoError, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, guard.core.identity.UnknownBase, guard.core.identity.UnknownHead,
-    guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, guard.core.identity.DuplicatePath, std.NotFound
+    std.sys.IoError, leuko.core.graph.InvalidPath, leuko.core.graph.UnknownEndpoint, leuko.core.identity.UnknownBase, leuko.core.identity.UnknownHead,
+    leuko.core.identity.ConflictingSource, leuko.core.identity.ConflictingTarget, leuko.core.identity.DuplicatePath, std.NotFound
 } {
-    let a = guard.core.identity.snapshot([
-        guard.core.identity.File { path: "app", content: "import './src/user'" },
-        guard.core.identity.File { path: "src/user", content: "export class User {}" },
-        guard.core.identity.File { path: "db", content: "export class Database {}" },
-    ], [guard.core.graph.edge("app", "src/user")])?
-    let b = guard.core.identity.snapshot([
-        guard.core.identity.File { path: "app", content: "import './domain/user'; import './db'" },
-        guard.core.identity.File { path: "domain/user", content: "export class User {}" },
-        guard.core.identity.File { path: "db", content: "export class Database {}" },
-    ], [guard.core.graph.edge("app", "domain/user"), guard.core.graph.edge("app", "db")])?
-    let d = guard.core.pipeline.diff_content(a, b, [])?
-    let idx = guard.core.analysis.by_module(d)?
+    let a = leuko.core.identity.snapshot([
+        leuko.core.identity.File { path: "app", content: "import './src/user'" },
+        leuko.core.identity.File { path: "src/user", content: "export class User {}" },
+        leuko.core.identity.File { path: "db", content: "export class Database {}" },
+    ], [leuko.core.graph.edge("app", "src/user")])?
+    let b = leuko.core.identity.snapshot([
+        leuko.core.identity.File { path: "app", content: "import './domain/user'; import './db'" },
+        leuko.core.identity.File { path: "domain/user", content: "export class User {}" },
+        leuko.core.identity.File { path: "db", content: "export class Database {}" },
+    ], [leuko.core.graph.edge("app", "domain/user"), leuko.core.graph.edge("app", "db")])?
+    let d = leuko.core.pipeline.diff_content(a, b, [])?
+    let idx = leuko.core.analysis.by_module(d)?
     std.sys.Stdio.write_out("Identity +${d.modules.added.len()} -${d.modules.removed.len()}\n")?
     for p in d.modules.moved.keys() {
         let to = d.modules.moved.get(p)?
@@ -28,9 +28,9 @@ priv fn demo() needs { std.sys.Stdio } fails {
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio } fails {
-    std.sys.IoError, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, guard.core.identity.UnknownBase, guard.core.identity.UnknownHead,
-    guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, guard.core.identity.DuplicatePath, std.NotFound,
-    std.json.Bad, std.Malformed, guard.adapters.blood.IncompleteMap
+    std.sys.IoError, leuko.core.graph.InvalidPath, leuko.core.graph.UnknownEndpoint, leuko.core.identity.UnknownBase, leuko.core.identity.UnknownHead,
+    leuko.core.identity.ConflictingSource, leuko.core.identity.ConflictingTarget, leuko.core.identity.DuplicatePath, std.NotFound,
+    std.json.Bad, std.Malformed, leuko.adapters.blood.IncompleteMap
 } {
     let args = std.os.args()
     if args.len() == 0 {
@@ -40,14 +40,14 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
     let required: u64 = if args[0] == "check" { 1 } else { 2 }
     let custom = args.len() == required + 2 && args[required] == "--policy"
     if (args.len() != required && !custom) || (args[0] != "check" && args[0] != "check-new" && args[0] != "check-diff") {
-        std.sys.Stdio.write_out("Usage: guard check [--policy FILE]\n       guard check-new BASE.json [--policy FILE]\n       guard check-diff REV [--policy FILE]\n")?
+        std.sys.Stdio.write_out("Usage: leuko check [--policy FILE]\n       leuko check-new BASE.json [--policy FILE]\n       leuko check-diff REV [--policy FILE]\n")?
         return 2
     }
-    let path = if custom { args[required + 1].clone() } else { "guard.json" }
+    let path = if custom { args[required + 1].clone() } else { "leuko.json" }
     if args[0] == "check-diff" {
         let cmd = std.sys.Command {
             program: "bash",
-            args: ["-c", diff_script(), "guard", std.sys.Process.self_path()?, args[1].clone(), path.clone()],
+            args: ["-c", diff_script(), "leuko", std.sys.Process.self_path()?, args[1].clone(), path.clone()],
             cwd: "",
             stdout: .Inherit,
             stderr: .Inherit,
@@ -62,18 +62,18 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
     }
     let rules = architecture(std.sys.Fs.read_text(path)?)?
     let text = std.sys.Stdio.read_all_bytes(16777216)?.to_str()?
-    let graph = guard.adapters.blood.parse(text)?
+    let graph = leuko.adapters.blood.parse(text)?
     if args[0] == "check-new" {
-        let base = guard.adapters.blood.parse(std.sys.Fs.read_text(args[1])?)?
-        let changes = guard.core.pipeline.diff(base, graph, [])?
-        let found = if rules.cycles { guard.core.analysis.new_cycles(base, graph, changes.modules)? } else { [] }
-        return report(changes.added.len(), guard.core.policy.forbidden_edges(changes.added, rules.allowed), found, rules.cycles)?
+        let base = leuko.adapters.blood.parse(std.sys.Fs.read_text(args[1])?)?
+        let changes = leuko.core.pipeline.diff(base, graph, [])?
+        let found = if rules.cycles { leuko.core.analysis.new_cycles(base, graph, changes.modules)? } else { [] }
+        return report(changes.added.len(), leuko.core.policy.forbidden_edges(changes.added, rules.allowed), found, rules.cycles)?
     }
-    let found = if rules.cycles { guard.core.analysis.cycles(graph)? } else { [] }
-    report(graph.edges.len(), guard.core.policy.forbidden(graph, rules.allowed), found, rules.cycles)?
+    let found = if rules.cycles { leuko.core.analysis.cycles(graph)? } else { [] }
+    report(graph.edges.len(), leuko.core.policy.forbidden(graph, rules.allowed), found, rules.cycles)?
 }
 
-priv fn report(count: u64, violations: Vec<guard.core.graph.Edge>, groups: Vec<guard.core.analysis.Cycle>, enabled: bool) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+priv fn report(count: u64, violations: Vec<leuko.core.graph.Edge>, groups: Vec<leuko.core.analysis.Cycle>, enabled: bool) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     for e in violations {
         std.sys.Stdio.write_out("Forbidden: ${e.source} -> ${e.target}\n")?
     }

@@ -1,6 +1,6 @@
-# Architecture Guard
+# Leuko
 
-The entry point in `cli/main.blood` handles standard I/O. Each directory under `core/` has its own namespace, such as `guard.core.graph`. Core functions take in-memory values and require no external I/O.
+The entry point in `cli/main.blood` handles standard I/O. Each directory under `core/` has its own namespace, such as `leuko.core.graph`. Core functions take in-memory values and require no external I/O.
 
 ## Check this repository
 
@@ -15,13 +15,13 @@ blood map --deps --json | blood run -- check
 
 The adapter in `adapters/blood/` decodes the map and builds a graph of directed directory dependencies. It skips edges originating inside the package cache. It rejects empty local graphs, skipped inputs and mismatched dependency totals. The command accepts up to 16 MiB on standard input.
 
-The allowlist in `guard.json` describes direct dependencies. The evaluator in `core/policy/` reports each unlisted direction. A clean check exits with zero. A violation or invalid input returns a nonzero status. Run this check separately from the compiler.
+The allowlist in `leuko.json` describes direct dependencies. The evaluator in `core/policy/` reports each unlisted direction. A clean check exits with zero. A violation or invalid input returns a nonzero status. Run this check separately from the compiler.
 
 Only edges reported by Blood are visible. Blood 0.0.30 did not report references in the test files in our trial. The check cannot distinguish files in a single directory or detect isolated modules.
 
 ## Configure dependency rules
 
-All three checks read `guard.json` from the working directory. Each entry permits direct imports from one source directory to the listed targets. Paths are exact, case-sensitive and relative to the package root. For example, this policy allows the application to use the domain and storage layers, and storage to use the domain layer.
+All three checks read `leuko.json` from the working directory. Each entry permits direct imports from one source directory to the listed targets. Paths are exact, case-sensitive and relative to the package root. For example, this policy allows the application to use the domain and storage layers, and storage to use the domain layer.
 
 ```json
 {
@@ -42,23 +42,23 @@ blood run -- check-diff dev --policy project.json
 
 ### Standalone CLI
 
-Build from the Architecture Guard root with Blood 0.0.30 (#76630ce8). Copy only the resulting executable to a directory on your PATH.
+Build from the Leuko root with Blood 0.0.30 (#76630ce8). Copy only the resulting executable to a directory on your PATH.
 
 ```sh
-blood build -o guard
+blood build -o leuko
 ```
 
-Run these commands from the target Git repository's package root. Both the default `guard.json` and relative `--policy` paths resolve there. Use a trusted PATH with Blood, Git, Bash, tar, mktemp, mkdir and rm available for Git comparisons.
+Run these commands from the target Git repository's package root. Both the default `leuko.json` and relative `--policy` paths resolve there. Use a trusted PATH with Blood, Git, Bash, tar, mktemp, mkdir and rm available for Git comparisons.
 
 ```sh
 cd /path/to/another-package
-blood map --deps --json | guard check
-guard check-diff HEAD --policy "policies/team rules.json"
+blood map --deps --json | leuko check
+leuko check-diff HEAD --policy "policies/team rules.json"
 ```
 
-For a saved baseline, run `blood map --deps --json > ../base.json` before editing. After editing, run `blood map --deps --json | guard check-new ../base.json`.
+For a saved baseline, run `blood map --deps --json > ../base.json` before editing. After editing, run `blood map --deps --json | leuko check-new ../base.json`.
 
-CI uses the proposed merge's policy, so review changes to `guard.json` alongside dependency changes.
+CI uses the proposed merge's policy, so review changes to `leuko.json` alongside dependency changes.
 
 ## Detect dependency cycles
 
@@ -111,7 +111,7 @@ Run `blood run` for the demonstration. Verified with Blood 0.0.30 (#76630ce8).
 
 ## Continuous integration
 
-GitHub Actions runs Architecture Guard on pull requests and pushes to `dev` and `main`. The macOS runner verifies the SHA-256 digest of the Blood 0.0.30 archive before installation.
+GitHub Actions runs Leuko on pull requests and pushes to `dev` and `main`. The macOS runner verifies the SHA-256 digest of the Blood 0.0.30 archive before installation.
 
 For a pull request, `.github/check-pr.sh` compares the proposed merge with the exact base commit. A base without `package.blood` skips only the comparison, allowing the first package import. An unresolved base fails the job. Full verification runs even if the comparison fails, so existing violations also block a passing result. The Git and cycle integration tests run after successful checks.
 

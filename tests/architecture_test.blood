@@ -1,9 +1,9 @@
-namespace guard.tests
+namespace leuko.tests
 
 test "checks_direction_and_excludes_package_internals" {
-    let graph = guard.adapters.blood.parse("{\"deps_total\":3,\"skipped\":0,\"deps\":[{\"from\":\"a\",\"to\":\"b\",\"count\":5},{\"from\":\"b\",\"to\":\"a\",\"count\":1},{\"from\":\".blood/pkgs/lib\",\"to\":\"other\",\"count\":2}]}")?
+    let graph = leuko.adapters.blood.parse("{\"deps_total\":3,\"skipped\":0,\"deps\":[{\"from\":\"a\",\"to\":\"b\",\"count\":5},{\"from\":\"b\",\"to\":\"a\",\"count\":1},{\"from\":\".blood/pkgs/lib\",\"to\":\"other\",\"count\":2}]}")?
     assert graph.edges.len() == 2
-    let bad = guard.core.policy.forbidden(graph, [guard.core.graph.edge("a", "b")])
+    let bad = leuko.core.policy.forbidden(graph, [leuko.core.graph.edge("a", "b")])
     assert bad.len() == 1
     assert bad[0].source == "b" && bad[0].target == "a"
 }
@@ -15,12 +15,12 @@ test "rejects_incomplete_maps" {
         "{\"deps_total\":1,\"skipped\":1,\"deps\":[{\"from\":\"a\",\"to\":\"b\",\"count\":1}]}",
     ] {
         let rejected = try {
-            let _ = guard.adapters.blood.parse(text)?
+            let _ = leuko.adapters.blood.parse(text)?
             false
         } catch {
-            guard.adapters.blood.IncompleteMap { .. } => true,
-            guard.core.graph.InvalidPath { .. } => false,
-            guard.core.graph.UnknownEndpoint { .. } => false,
+            leuko.adapters.blood.IncompleteMap { .. } => true,
+            leuko.core.graph.InvalidPath { .. } => false,
+            leuko.core.graph.UnknownEndpoint { .. } => false,
             std.json.Bad { .. } => false,
         }
         assert rejected
@@ -28,17 +28,17 @@ test "rejects_incomplete_maps" {
 }
 
 test "reports_only_new_forbidden_edges" {
-    let base = guard.core.graph.build(["a", "b", "c"], [
-        guard.core.graph.edge("a", "b"),
-        guard.core.graph.edge("b", "c"),
+    let base = leuko.core.graph.build(["a", "b", "c"], [
+        leuko.core.graph.edge("a", "b"),
+        leuko.core.graph.edge("b", "c"),
     ])?
-    let head = guard.core.graph.build(["a", "b", "c"], [
-        guard.core.graph.edge("a", "b"),
-        guard.core.graph.edge("b", "a"),
-        guard.core.graph.edge("a", "c"),
+    let head = leuko.core.graph.build(["a", "b", "c"], [
+        leuko.core.graph.edge("a", "b"),
+        leuko.core.graph.edge("b", "a"),
+        leuko.core.graph.edge("a", "c"),
     ])?
-    let changes = guard.core.pipeline.diff(base, head, [])?
-    let bad = guard.core.policy.forbidden_edges(changes.added, [guard.core.graph.edge("a", "c")])
+    let changes = leuko.core.pipeline.diff(base, head, [])?
+    let bad = leuko.core.policy.forbidden_edges(changes.added, [leuko.core.graph.edge("a", "c")])
     assert bad.len() == 1
     assert bad[0].source == "b" && bad[0].target == "a"
 }

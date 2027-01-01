@@ -1,16 +1,16 @@
-namespace guard.core.policy
+namespace leuko.core.policy
 
-pub fn forbidden(graph: guard.core.graph.Graph, allowed: Vec<guard.core.graph.Edge>) -> Vec<guard.core.graph.Edge> {
+pub fn forbidden(graph: leuko.core.graph.Graph, allowed: Vec<leuko.core.graph.Edge>) -> Vec<leuko.core.graph.Edge> {
     forbidden_edges(graph.edges, allowed)
 }
 
-pub fn forbidden_edges(edges: Map<str, guard.core.graph.Edge>, allowed: Vec<guard.core.graph.Edge>) -> Vec<guard.core.graph.Edge> {
+pub fn forbidden_edges(edges: Map<str, leuko.core.graph.Edge>, allowed: Vec<leuko.core.graph.Edge>) -> Vec<leuko.core.graph.Edge> {
     let rules = Map.new<str, bool>()
-    for e in allowed { rules.insert(guard.core.graph.id(e), true) }
-    let violations = Vec.new<guard.core.graph.Edge>()
+    for e in allowed { rules.insert(leuko.core.graph.id(e), true) }
+    let violations = Vec.new<leuko.core.graph.Edge>()
     for e in edges.values() {
-        if !rules.contains(guard.core.graph.id(e)) {
-            violations.push(guard.core.graph.edge(e.source, e.target))
+        if !rules.contains(leuko.core.graph.id(e)) {
+            violations.push(leuko.core.graph.edge(e.source, e.target))
         }
     }
     violations

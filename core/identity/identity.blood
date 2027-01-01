@@ -1,4 +1,4 @@
-namespace guard.core.identity
+namespace leuko.core.identity
 
 pub struct Pair { before: str, after: str }
 pub struct UnknownBase { path: str }
@@ -16,7 +16,7 @@ pub struct Alignment {
     removed: Map<str, bool>
 }
 
-pub fn align(base: guard.core.graph.Graph, head: guard.core.graph.Graph, pairs: Vec<Pair>) -> Alignment fails {
+pub fn align(base: leuko.core.graph.Graph, head: leuko.core.graph.Graph, pairs: Vec<Pair>) -> Alignment fails {
     UnknownBase, UnknownHead, ConflictingSource, ConflictingTarget
 } {
     let forward = Map.new<str, str>()

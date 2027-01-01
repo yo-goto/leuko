@@ -1,12 +1,12 @@
-namespace guard.cli
+namespace leuko.cli
 
 test "graph_cannot_depend_on_identity" {
-    let graph = guard.core.graph.build(["core/graph", "core/identity"], [
-        guard.core.graph.edge("core/graph", "core/identity"),
-        guard.core.graph.edge("core/identity", "core/graph"),
+    let graph = leuko.core.graph.build(["core/graph", "core/identity"], [
+        leuko.core.graph.edge("core/graph", "core/identity"),
+        leuko.core.graph.edge("core/identity", "core/graph"),
     ])?
-    let text = provide { std.sys.SystemFs } { std.sys.Fs.read_text("guard.json")? }
-    let bad = guard.core.policy.forbidden(graph, architecture(text)?.allowed)
+    let text = provide { std.sys.SystemFs } { std.sys.Fs.read_text("leuko.json")? }
+    let bad = leuko.core.policy.forbidden(graph, architecture(text)?.allowed)
     assert bad.len() == 1
     assert bad[0].source == "core/graph" && bad[0].target == "core/identity"
 }

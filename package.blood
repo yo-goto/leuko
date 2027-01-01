@@ -1,6 +1,6 @@
 Package {
-    name: "guard"
+    name: "leuko"
     version: "0.1.0"
-    entry: "guard.cli.main"
+    entry: "leuko.cli.main"
     test_deps: [Dep { name: "verify", source: .Blood }]
 }

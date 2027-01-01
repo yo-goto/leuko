@@ -1,4 +1,4 @@
-namespace guard.cli
+namespace leuko.cli
 
 @derive(std.Json)
 priv struct Rule { source: str, targets: Vec<str> }
@@ -6,16 +6,16 @@ priv struct Rule { source: str, targets: Vec<str> }
 @derive(std.Json)
 priv struct Policy { allow: Vec<Rule>, cycles: std.Option<bool> }
 
-priv struct Rules { allowed: Vec<guard.core.graph.Edge>, cycles: bool }
+priv struct Rules { allowed: Vec<leuko.core.graph.Edge>, cycles: bool }
 
-priv fn architecture(text: str) -> Rules fails { std.json.Bad, guard.core.graph.InvalidPath } {
+priv fn architecture(text: str) -> Rules fails { std.json.Bad, leuko.core.graph.InvalidPath } {
     let policy = std.json.decode<Policy>(text)?
-    let rules = Vec.new<guard.core.graph.Edge>()
+    let rules = Vec.new<leuko.core.graph.Edge>()
     for rule in policy.allow {
-        guard.core.graph.validate_path(rule.source)?
+        leuko.core.graph.validate_path(rule.source)?
         for target in rule.targets {
-            guard.core.graph.validate_path(target)?
-            rules.push(guard.core.graph.edge(rule.source, target))
+            leuko.core.graph.validate_path(target)?
+            rules.push(leuko.core.graph.edge(rule.source, target))
         }
     }
     Rules { allowed: move rules, cycles: policy.cycles ?? false }

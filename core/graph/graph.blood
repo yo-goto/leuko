@@ -1,4 +1,4 @@
-namespace guard.core.graph
+namespace leuko.core.graph
 
 pub struct Edge {
     source: str

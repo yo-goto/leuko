@@ -1,4 +1,4 @@
-namespace guard.core.analysis
+namespace leuko.core.analysis
 
 pub struct Neighbors {
     incoming: Vec<str>
@@ -23,7 +23,7 @@ priv fn empty_row() -> Impact {
     }
 }
 
-priv fn register(mut idx: Index, m: guard.core.identity.Alignment, p: str, after: bool) fails { std.NotFound } {
+priv fn register(mut idx: Index, m: leuko.core.identity.Alignment, p: str, after: bool) fails { std.NotFound } {
     let n = idx.rows.len()
     if after {
         if idx.head.contains(p) { return }
@@ -37,7 +37,7 @@ priv fn register(mut idx: Index, m: guard.core.identity.Alignment, p: str, after
     idx.rows.push(empty_row())
 }
 
-pub fn by_module(d: guard.core.diff.Changes) -> Index fails { std.NotFound } {
+pub fn by_module(d: leuko.core.diff.Changes) -> Index fails { std.NotFound } {
     let idx = Index { base: Map.new(), head: Map.new(), rows: [] }
     for p in d.modules.added.keys() { register(mut idx, d.modules, p, true)? }
     for p in d.modules.removed.keys() { register(mut idx, d.modules, p, false)? }
