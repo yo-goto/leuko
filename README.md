@@ -87,3 +87,11 @@ Both comparison commands check newly added dependencies against the current poli
 - A forbidden edge or a reported cycle returns status 1. Invalid input and failed Git or Blood commands also return a nonzero status. Check the diagnostic to identify the cause.
 
 See [How Leuko works](docs/architecture.md) for map limits, cycle reporting and the verification workflow.
+
+## Contributing
+
+See [Contributing](CONTRIBUTING.md) for local checks and pull requests. Please [report security issues privately](SECURITY.md).
+
+## License
+
+Leuko's source code, documentation and logo assets are available under the [MIT License](LICENSE).

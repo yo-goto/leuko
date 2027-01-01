@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Leuko icon (dark)">
   <title>Leuko icon (dark)</title>
-  <rect width="256" height="256" fill="#0D1117"/>
   <g fill="#FAF9F6">
     <path d="M64 64V192H192" fill="none" stroke="#FAF9F6" stroke-width="30"/>
     <circle cx="64" cy="64" r="32"/>
