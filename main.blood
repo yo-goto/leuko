@@ -42,16 +42,24 @@ pub fn build(paths: Vec<str>, links: Vec<Edge>) -> Graph fails { InvalidPath, Un
 
 pub fn main() needs { std.sys.Stdio } fails {
     std.sys.IoError, InvalidPath, UnknownEndpoint, UnknownBase, UnknownHead,
-    ConflictingSource, ConflictingTarget, std.NotFound
+    ConflictingSource, ConflictingTarget, DuplicatePath, std.NotFound
 } {
-    let a = build(["app", "src/user", "db"], [edge("app", "src/user")])?
-    let b = build(["app", "domain/user", "db"], [edge("app", "domain/user"), edge("domain/user", "db")])?
-    let d = diff(a, b, [Pair { before: "src/user", after: "domain/user" }])?
+    let a = snapshot([
+        File { path: "app", content: "import './src/user'" },
+        File { path: "src/user", content: "export class User {}" },
+        File { path: "db", content: "export class Database {}" },
+    ], [edge("app", "src/user")])?
+    let b = snapshot([
+        File { path: "app", content: "import './domain/user'; import './db'" },
+        File { path: "domain/user", content: "export class User {}" },
+        File { path: "db", content: "export class Database {}" },
+    ], [edge("app", "domain/user"), edge("app", "db")])?
+    let d = diff_content(a, b, [])?
     let idx = by_module(d)?
     std.sys.Stdio.write_out("Identity +${d.modules.added.len()} -${d.modules.removed.len()}\n")?
     for p in d.modules.moved.keys() {
         let to = d.modules.moved.get(p)?
-        std.sys.Stdio.write_out("Moved $p -> $to\n")?
+        std.sys.Stdio.write_out("Moved $p -> $to (exact content)\n")?
     }
     for e in d.added.values() {
         std.sys.Stdio.write_out("Added ${e.source} -> ${e.target}\n")?
@@ -69,6 +77,7 @@ pub struct Alignment {
     forward: Map<str, str>
     backward: Map<str, str>
     explicit: Map<str, bool>
+    exact: Map<str, bool>
     moved: Map<str, str>
     added: Map<str, bool>
     removed: Map<str, bool>
@@ -108,7 +117,7 @@ pub fn align(base: Graph, head: Graph, pairs: Vec<Pair>) -> Alignment fails {
     for p in head.modules.keys() {
         if !backward.contains(p) { added.insert(p.clone(), true) }
     }
-    Alignment { forward, backward, explicit, moved, added, removed }
+    Alignment { forward, backward, explicit, exact: Map.new(), moved, added, removed }
 }
 
 pub struct Changes {

@@ -1,0 +1,55 @@
+namespace guard
+
+pub struct File { path: str, content: str }
+pub struct DuplicatePath { path: str }
+
+pub struct Snapshot {
+    graph: Graph
+    contents: Map<str, str>
+    unique: Map<str, str>
+    repeated: Map<str, bool>
+}
+
+pub fn snapshot(files: Vec<File>, links: Vec<Edge>) -> Snapshot fails {
+    InvalidPath, UnknownEndpoint, DuplicatePath
+} {
+    let contents = Map.new<str, str>()
+    let unique = Map.new<str, str>()
+    let repeated = Map.new<str, bool>()
+    for file in files {
+        if contents.contains(file.path) { fail DuplicatePath { path: file.path.clone() } }
+        contents.insert(file.path.clone(), file.content.clone())
+        // Hash the full text as a map key so collisions still require exact equality.
+        if unique.contains(file.content) {
+            repeated.insert(file.content.clone(), true)
+        } else {
+            unique.insert(file.content.clone(), file.path.clone())
+        }
+    }
+    let graph = build(contents.keys(), links)?
+    Snapshot { graph, contents, unique, repeated }
+}
+
+pub fn diff_content(base: Snapshot, head: Snapshot, pairs: Vec<Pair>) -> Changes fails {
+    UnknownBase, UnknownHead, ConflictingSource, ConflictingTarget, std.NotFound
+} {
+    let initial = align(base.graph, head.graph, pairs)?
+    let combined = Vec.new<Pair>()
+    for pair in pairs {
+        combined.push(Pair { before: pair.before.clone(), after: pair.after.clone() })
+    }
+    let exact = Map.new<str, bool>()
+    for path in initial.removed.keys() {
+        let text = base.contents.get(path)?
+        if base.repeated.contains(text) || head.repeated.contains(text) { continue }
+        let target = head.unique.get(text) catch { std.NotFound { .. } => continue }
+        if initial.added.contains(target) {
+            combined.push(Pair { before: path.clone(), after: target.clone() })
+            exact.insert(path.clone(), true)
+        }
+    }
+    let result = diff(base.graph, head.graph, combined)?
+    result.modules.explicit = initial.explicit
+    result.modules.exact = exact
+    result
+}
