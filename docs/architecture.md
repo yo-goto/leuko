@@ -4,11 +4,12 @@ The entry point in `cli/main.blood` handles standard I/O. Each directory under `
 
 ## Check this repository
 
-Run from the package root in a shell supporting pipefail.
+Run `./verify.sh` from the package root before merging. It runs the compiler, lint, both test modes and the full dependency check. Any failing command stops verification.
+
+To run just the dependency check in Bash:
 
 ```sh
-set -o pipefail
-blood check
+set -eo pipefail
 blood map --deps --json | blood run -- check
 ```
 
@@ -16,7 +17,22 @@ The adapter in `adapters/blood/` decodes the map and builds a graph of directed 
 
 The allowlist in `cli/rules.blood` describes direct dependencies. The evaluator in `core/policy/` reports each unlisted direction. A clean check exits with zero. A violation or invalid input returns a nonzero status. Run this check separately from the compiler.
 
-Only edges reported by Blood are visible. Blood 0.0.30 did not report references in the test files in our trial. The check cannot distinguish files in a single directory or detect isolated modules. It checks one revision at a time.
+Only edges reported by Blood are visible. Blood 0.0.30 did not report references in the test files in our trial. The check cannot distinguish files in a single directory or detect isolated modules.
+
+## Check newly added dependencies
+
+Save a map in the base checkout, then run the comparison in the head checkout with the same Blood version.
+
+```sh
+set -eo pipefail
+base=$(mktemp)
+blood map --deps --json > "$base"
+# Switch to the head checkout.
+blood map --deps --json | blood run -- check-new "$base"
+rm "$base"
+```
+
+The summary counts added directory pairs only. The current allowlist applies to these pairs. Existing violations, removed dependencies and changes in reference counts do not fail this check. A renamed directory has a new path, so its dependencies are checked again. Both maps must pass the same validation as the full check. Use the full check to catch policy changes affecting unchanged edges.
 
 ## Comparing two revisions
 
@@ -30,4 +46,4 @@ Only edges reported by Blood are visible. Blood 0.0.30 did not report references
 
 `diff.blood` receives the resolved alignment. It translates both endpoints before checking for an edge in the opposite graph. Added edges use head paths and removed edges use base paths. A moved file can therefore change location without changing any edge. The impact index maps both paths to the same row.
 
-Run `blood check`, `blood lint`, `blood test`, and `blood test --release` from the package root. Run `blood run` for the demonstration. Verified with Blood 0.0.30 (#76630ce8).
+Run `blood run` for the demonstration. Verified with Blood 0.0.30 (#76630ce8).

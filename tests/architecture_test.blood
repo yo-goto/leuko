@@ -26,3 +26,19 @@ test "rejects_incomplete_maps" {
         assert rejected
     }
 }
+
+test "reports_only_new_forbidden_edges" {
+    let base = guard.core.graph.build(["a", "b", "c"], [
+        guard.core.graph.edge("a", "b"),
+        guard.core.graph.edge("b", "c"),
+    ])?
+    let head = guard.core.graph.build(["a", "b", "c"], [
+        guard.core.graph.edge("a", "b"),
+        guard.core.graph.edge("b", "a"),
+        guard.core.graph.edge("a", "c"),
+    ])?
+    let changes = guard.core.pipeline.diff(base, head, [])?
+    let bad = guard.core.policy.forbidden_edges(changes.added, [guard.core.graph.edge("a", "c")])
+    assert bad.len() == 1
+    assert bad[0].source == "b" && bad[0].target == "a"
+}

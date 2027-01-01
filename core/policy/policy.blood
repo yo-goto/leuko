@@ -1,10 +1,14 @@
 namespace guard.core.policy
 
 pub fn forbidden(graph: guard.core.graph.Graph, allowed: Vec<guard.core.graph.Edge>) -> Vec<guard.core.graph.Edge> {
+    forbidden_edges(graph.edges, allowed)
+}
+
+pub fn forbidden_edges(edges: Map<str, guard.core.graph.Edge>, allowed: Vec<guard.core.graph.Edge>) -> Vec<guard.core.graph.Edge> {
     let rules = Map.new<str, bool>()
     for e in allowed { rules.insert(guard.core.graph.id(e), true) }
     let violations = Vec.new<guard.core.graph.Edge>()
-    for e in graph.edges.values() {
+    for e in edges.values() {
         if !rules.contains(guard.core.graph.id(e)) {
             violations.push(guard.core.graph.edge(e.source, e.target))
         }

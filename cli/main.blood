@@ -27,7 +27,7 @@ priv fn demo() needs { std.sys.Stdio } fails {
     std.sys.Stdio.write_out("Affected modules: ${idx.rows.len()}\n")?
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
     std.sys.IoError, guard.core.graph.InvalidPath, guard.core.graph.UnknownEndpoint, guard.core.identity.UnknownBase, guard.core.identity.UnknownHead,
     guard.core.identity.ConflictingSource, guard.core.identity.ConflictingTarget, guard.core.identity.DuplicatePath, std.NotFound,
     std.json.Bad, std.Malformed, guard.adapters.blood.IncompleteMap
@@ -37,16 +37,25 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails {
         demo()?
         return 0
     }
-    if args.len() != 1 || args[0] != "check" {
-        std.sys.Stdio.write_out("Usage: blood map --deps --json | blood run -- check\n")?
+    let compare = args.len() == 2 && args[0] == "check-new"
+    if !compare && (args.len() != 1 || args[0] != "check") {
+        std.sys.Stdio.write_out("Usage: blood map --deps --json | blood run -- check\n       blood map --deps --json | blood run -- check-new BASE.json\n")?
         return 2
     }
     let text = std.sys.Stdio.read_all_bytes(16777216)?.to_str()?
     let graph = guard.adapters.blood.parse(text)?
-    let violations = guard.core.policy.forbidden(graph, architecture())
+    if compare {
+        let base = guard.adapters.blood.parse(std.sys.Fs.read_text(args[1])?)?
+        let changes = guard.core.pipeline.diff(base, graph, [])?
+        return report(changes.added.len(), guard.core.policy.forbidden_edges(changes.added, architecture()))?
+    }
+    report(graph.edges.len(), guard.core.policy.forbidden(graph, architecture()))?
+}
+
+priv fn report(count: u64, violations: Vec<guard.core.graph.Edge>) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     for e in violations {
         std.sys.Stdio.write_out("Forbidden: ${e.source} -> ${e.target}\n")?
     }
-    std.sys.Stdio.write_out("Checked ${graph.edges.len()} dependencies, ${violations.len()} violations\n")?
+    std.sys.Stdio.write_out("Checked $count dependencies, ${violations.len()} violations\n")?
     if violations.len() == 0 { 0 } else { 1 }
 }
