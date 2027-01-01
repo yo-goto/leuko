@@ -1,4 +1,4 @@
-namespace guard
+namespace guard.core
 
 fn file(path: str, content: str) -> File {
     File { path: path.clone(), content: content.clone() }
@@ -55,4 +55,13 @@ test "rejects_duplicate_path" {
         UnknownEndpoint { .. } => false,
     }
     assert rejected
+}
+
+test "compares_empty_snapshot_in_both_directions" {
+    let empty = snapshot([], [])?
+    let full = snapshot([file("a", "x")], [edge("a", "a")])?
+    let added = diff_content(empty, full, [])?
+    let removed = diff_content(full, empty, [])?
+    assert added.modules.added.contains("a") && added.added.contains(id(edge("a", "a")))
+    assert removed.modules.removed.contains("a") && removed.removed.contains(id(edge("a", "a")))
 }

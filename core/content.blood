@@ -1,4 +1,4 @@
-namespace guard
+namespace guard.core
 
 pub struct File { path: str, content: str }
 pub struct DuplicatePath { path: str }
@@ -30,26 +30,22 @@ pub fn snapshot(files: Vec<File>, links: Vec<Edge>) -> Snapshot fails {
     Snapshot { graph, contents, unique, repeated }
 }
 
-pub fn diff_content(base: Snapshot, head: Snapshot, pairs: Vec<Pair>) -> Changes fails {
+fn align_content(base: Snapshot, head: Snapshot, pairs: Vec<Pair>) -> Alignment fails {
     UnknownBase, UnknownHead, ConflictingSource, ConflictingTarget, std.NotFound
 } {
     let initial = align(base.graph, head.graph, pairs)?
-    let combined = Vec.new<Pair>()
-    for pair in pairs {
-        combined.push(Pair { before: pair.before.clone(), after: pair.after.clone() })
-    }
-    let exact = Map.new<str, bool>()
     for path in initial.removed.keys() {
         let text = base.contents.get(path)?
         if base.repeated.contains(text) || head.repeated.contains(text) { continue }
         let target = head.unique.get(text) catch { std.NotFound { .. } => continue }
         if initial.added.contains(target) {
-            combined.push(Pair { before: path.clone(), after: target.clone() })
-            exact.insert(path.clone(), true)
+            initial.forward.insert(path.clone(), target.clone())
+            initial.backward.insert(target.clone(), path.clone())
+            initial.exact.insert(path.clone(), true)
+            initial.moved.insert(path.clone(), target.clone())
+            initial.removed.remove(path)
+            initial.added.remove(target)
         }
     }
-    let result = diff(base.graph, head.graph, combined)?
-    result.modules.explicit = initial.explicit
-    result.modules.exact = exact
-    result
+    initial
 }

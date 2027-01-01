@@ -1,61 +1,21 @@
 namespace guard
 
-pub struct Edge {
-    source: str
-    target: str
-}
-
-pub struct Graph {
-    modules: Map<str, bool>
-    edges: Map<str, Edge>
-}
-
-pub struct InvalidPath { path: str }
-pub struct UnknownEndpoint { path: str }
-
-fn edge(a: str, b: str) -> Edge {
-    Edge { source: a.clone(), target: b.clone() }
-}
-
-fn id(e: Edge) -> str {
-    "${e.source.len()}:${e.source}${e.target}"
-}
-
-pub fn build(paths: Vec<str>, links: Vec<Edge>) -> Graph fails { InvalidPath, UnknownEndpoint } {
-    let modules = Map.new<str, bool>()
-    let edges = Map.new<str, Edge>()
-    for p in paths {
-        for part in p.split("/") {
-            if part.is_empty() || part == "." || part == ".." || part.contains("\\") {
-                fail InvalidPath { path: p.clone() }
-            }
-        }
-        modules.insert(p.clone(), true)
-    }
-    for e in links {
-        if !modules.contains(e.source) { fail UnknownEndpoint { path: e.source.clone() } }
-        if !modules.contains(e.target) { fail UnknownEndpoint { path: e.target.clone() } }
-        edges.insert(id(e), edge(e.source, e.target))
-    }
-    Graph { modules, edges }
-}
-
 pub fn main() needs { std.sys.Stdio } fails {
-    std.sys.IoError, InvalidPath, UnknownEndpoint, UnknownBase, UnknownHead,
-    ConflictingSource, ConflictingTarget, DuplicatePath, std.NotFound
+    std.sys.IoError, guard.core.InvalidPath, guard.core.UnknownEndpoint, guard.core.UnknownBase, guard.core.UnknownHead,
+    guard.core.ConflictingSource, guard.core.ConflictingTarget, guard.core.DuplicatePath, std.NotFound
 } {
-    let a = snapshot([
-        File { path: "app", content: "import './src/user'" },
-        File { path: "src/user", content: "export class User {}" },
-        File { path: "db", content: "export class Database {}" },
-    ], [edge("app", "src/user")])?
-    let b = snapshot([
-        File { path: "app", content: "import './domain/user'; import './db'" },
-        File { path: "domain/user", content: "export class User {}" },
-        File { path: "db", content: "export class Database {}" },
-    ], [edge("app", "domain/user"), edge("app", "db")])?
-    let d = diff_content(a, b, [])?
-    let idx = by_module(d)?
+    let a = guard.core.snapshot([
+        guard.core.File { path: "app", content: "import './src/user'" },
+        guard.core.File { path: "src/user", content: "export class User {}" },
+        guard.core.File { path: "db", content: "export class Database {}" },
+    ], [guard.core.edge("app", "src/user")])?
+    let b = guard.core.snapshot([
+        guard.core.File { path: "app", content: "import './domain/user'; import './db'" },
+        guard.core.File { path: "domain/user", content: "export class User {}" },
+        guard.core.File { path: "db", content: "export class Database {}" },
+    ], [guard.core.edge("app", "domain/user"), guard.core.edge("app", "db")])?
+    let d = guard.core.diff_content(a, b, [])?
+    let idx = guard.core.by_module(d)?
     std.sys.Stdio.write_out("Identity +${d.modules.added.len()} -${d.modules.removed.len()}\n")?
     for p in d.modules.moved.keys() {
         let to = d.modules.moved.get(p)?
@@ -65,149 +25,4 @@ pub fn main() needs { std.sys.Stdio } fails {
         std.sys.Stdio.write_out("Added ${e.source} -> ${e.target}\n")?
     }
     std.sys.Stdio.write_out("Affected modules: ${idx.rows.len()}\n")?
-}
-
-pub struct Pair { before: str, after: str }
-pub struct UnknownBase { path: str }
-pub struct UnknownHead { path: str }
-pub struct ConflictingSource { path: str }
-pub struct ConflictingTarget { path: str }
-
-pub struct Alignment {
-    forward: Map<str, str>
-    backward: Map<str, str>
-    explicit: Map<str, bool>
-    exact: Map<str, bool>
-    moved: Map<str, str>
-    added: Map<str, bool>
-    removed: Map<str, bool>
-}
-
-pub fn align(base: Graph, head: Graph, pairs: Vec<Pair>) -> Alignment fails {
-    UnknownBase, UnknownHead, ConflictingSource, ConflictingTarget
-} {
-    let forward = Map.new<str, str>()
-    let backward = Map.new<str, str>()
-    let explicit = Map.new<str, bool>()
-    let moved = Map.new<str, str>()
-    let added = Map.new<str, bool>()
-    let removed = Map.new<str, bool>()
-    for pair in pairs {
-        let a = pair.before.clone()
-        let b = pair.after.clone()
-        if !base.modules.contains(a) { fail UnknownBase { path: a.clone() } }
-        if !head.modules.contains(b) { fail UnknownHead { path: b.clone() } }
-        if (forward.lookup(a) ?? b.clone()) != b { fail ConflictingSource { path: a.clone() } }
-        if (backward.lookup(b) ?? a.clone()) != a { fail ConflictingTarget { path: b.clone() } }
-        forward.insert(a.clone(), b.clone())
-        backward.insert(b.clone(), a.clone())
-        explicit.insert(a.clone(), true)
-        if a != b { moved.insert(a.clone(), b.clone()) }
-    }
-    for p in base.modules.keys() {
-        if !forward.contains(p) {
-            if head.modules.contains(p) && !backward.contains(p) {
-                forward.insert(p.clone(), p.clone())
-                backward.insert(p.clone(), p.clone())
-            } else {
-                removed.insert(p.clone(), true)
-            }
-        }
-    }
-    for p in head.modules.keys() {
-        if !backward.contains(p) { added.insert(p.clone(), true) }
-    }
-    Alignment { forward, backward, explicit, exact: Map.new(), moved, added, removed }
-}
-
-pub struct Changes {
-    modules: Alignment
-    added: Map<str, Edge>
-    removed: Map<str, Edge>
-}
-
-fn unmatched(graph: Graph, other: Graph, translation: Map<str, str>) -> Map<str, Edge> {
-    let result = Map.new<str, Edge>()
-    for e in graph.edges.values() {
-        let preserved = try {
-            let a = translation.get(e.source)?
-            let b = translation.get(e.target)?
-            other.edges.contains(id(edge(a, b)))
-        } catch {
-            std.NotFound { .. } => false,
-        }
-        if preserved { continue }
-        result.insert(id(e), edge(e.source, e.target))
-    }
-    result
-}
-
-pub fn diff(base: Graph, head: Graph, pairs: Vec<Pair>) -> Changes fails {
-    UnknownBase, UnknownHead, ConflictingSource, ConflictingTarget
-} {
-    let modules = align(base, head, pairs)?
-    let added = unmatched(head, base, modules.backward)
-    let removed = unmatched(base, head, modules.forward)
-    Changes { modules, added, removed }
-}
-
-pub struct Neighbors {
-    incoming: Vec<str>
-    outgoing: Vec<str>
-}
-
-pub struct Impact {
-    removed: Neighbors
-    added: Neighbors
-}
-
-pub struct Index {
-    base: Map<str, u64>
-    head: Map<str, u64>
-    rows: Vec<Impact>
-}
-
-fn empty_row() -> Impact {
-    Impact {
-        removed: Neighbors { incoming: [], outgoing: [] }
-        added: Neighbors { incoming: [], outgoing: [] }
-    }
-}
-
-fn register(mut idx: Index, m: Alignment, p: str, after: bool) fails { std.NotFound } {
-    let n = idx.rows.len()
-    if after {
-        if idx.head.contains(p) { return }
-        idx.head.insert(p.clone(), n)
-        if m.backward.contains(p) { idx.base.insert(m.backward.get(p)?.clone(), n) }
-    } else {
-        if idx.base.contains(p) { return }
-        idx.base.insert(p.clone(), n)
-        if m.forward.contains(p) { idx.head.insert(m.forward.get(p)?.clone(), n) }
-    }
-    idx.rows.push(empty_row())
-}
-
-pub fn by_module(d: Changes) -> Index fails { std.NotFound } {
-    let idx = Index { base: Map.new(), head: Map.new(), rows: [] }
-    for p in d.modules.added.keys() { register(mut idx, d.modules, p, true)? }
-    for p in d.modules.removed.keys() { register(mut idx, d.modules, p, false)? }
-    for p in d.modules.moved.keys() { register(mut idx, d.modules, p, false)? }
-    for e in d.added.values() {
-        register(mut idx, d.modules, e.source, true)?
-        register(mut idx, d.modules, e.target, true)?
-        let u = idx.head.get(e.source)?
-        let v = idx.head.get(e.target)?
-        idx.rows[u].added.outgoing.push(e.target.clone())
-        idx.rows[v].added.incoming.push(e.source.clone())
-    }
-    for e in d.removed.values() {
-        register(mut idx, d.modules, e.source, false)?
-        register(mut idx, d.modules, e.target, false)?
-        let u = idx.base.get(e.source)?
-        let v = idx.base.get(e.target)?
-        idx.rows[u].removed.outgoing.push(e.target.clone())
-        idx.rows[v].removed.incoming.push(e.source.clone())
-    }
-    idx
 }

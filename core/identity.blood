@@ -1,0 +1,54 @@
+namespace guard.core
+
+pub struct Pair { before: str, after: str }
+pub struct UnknownBase { path: str }
+pub struct UnknownHead { path: str }
+pub struct ConflictingSource { path: str }
+pub struct ConflictingTarget { path: str }
+
+pub struct Alignment {
+    forward: Map<str, str>
+    backward: Map<str, str>
+    explicit: Map<str, bool>
+    exact: Map<str, bool>
+    moved: Map<str, str>
+    added: Map<str, bool>
+    removed: Map<str, bool>
+}
+
+pub fn align(base: Graph, head: Graph, pairs: Vec<Pair>) -> Alignment fails {
+    UnknownBase, UnknownHead, ConflictingSource, ConflictingTarget
+} {
+    let forward = Map.new<str, str>()
+    let backward = Map.new<str, str>()
+    let explicit = Map.new<str, bool>()
+    let moved = Map.new<str, str>()
+    let added = Map.new<str, bool>()
+    let removed = Map.new<str, bool>()
+    for pair in pairs {
+        let a = pair.before.clone()
+        let b = pair.after.clone()
+        if !base.modules.contains(a) { fail UnknownBase { path: a.clone() } }
+        if !head.modules.contains(b) { fail UnknownHead { path: b.clone() } }
+        if (forward.lookup(a) ?? b.clone()) != b { fail ConflictingSource { path: a.clone() } }
+        if (backward.lookup(b) ?? a.clone()) != a { fail ConflictingTarget { path: b.clone() } }
+        forward.insert(a.clone(), b.clone())
+        backward.insert(b.clone(), a.clone())
+        explicit.insert(a.clone(), true)
+        if a != b { moved.insert(a.clone(), b.clone()) }
+    }
+    for p in base.modules.keys() {
+        if !forward.contains(p) {
+            if head.modules.contains(p) && !backward.contains(p) {
+                forward.insert(p.clone(), p.clone())
+                backward.insert(p.clone(), p.clone())
+            } else {
+                removed.insert(p.clone(), true)
+            }
+        }
+    }
+    for p in head.modules.keys() {
+        if !backward.contains(p) { added.insert(p.clone(), true) }
+    }
+    Alignment { forward, backward, explicit, exact: Map.new(), moved, added, removed }
+}

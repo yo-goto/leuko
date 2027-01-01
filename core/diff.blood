@@ -1,0 +1,29 @@
+namespace guard.core
+
+pub struct Changes {
+    modules: Alignment
+    added: Map<str, Edge>
+    removed: Map<str, Edge>
+}
+
+fn unmatched(graph: Graph, other: Graph, translation: Map<str, str>) -> Map<str, Edge> {
+    let result = Map.new<str, Edge>()
+    for e in graph.edges.values() {
+        let preserved = try {
+            let a = translation.get(e.source)?
+            let b = translation.get(e.target)?
+            other.edges.contains(id(edge(a, b)))
+        } catch {
+            std.NotFound { .. } => false,
+        }
+        if preserved { continue }
+        result.insert(id(e), edge(e.source, e.target))
+    }
+    result
+}
+
+fn compare(base: Graph, head: Graph, move modules: Alignment) -> Changes {
+    let added = unmatched(head, base, modules.backward)
+    let removed = unmatched(base, head, modules.forward)
+    Changes { modules, added, removed }
+}

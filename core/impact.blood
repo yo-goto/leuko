@@ -1,0 +1,62 @@
+namespace guard.core
+
+pub struct Neighbors {
+    incoming: Vec<str>
+    outgoing: Vec<str>
+}
+
+pub struct Impact {
+    removed: Neighbors
+    added: Neighbors
+}
+
+pub struct Index {
+    base: Map<str, u64>
+    head: Map<str, u64>
+    rows: Vec<Impact>
+}
+
+fn empty_row() -> Impact {
+    Impact {
+        removed: Neighbors { incoming: [], outgoing: [] }
+        added: Neighbors { incoming: [], outgoing: [] }
+    }
+}
+
+fn register(mut idx: Index, m: Alignment, p: str, after: bool) fails { std.NotFound } {
+    let n = idx.rows.len()
+    if after {
+        if idx.head.contains(p) { return }
+        idx.head.insert(p.clone(), n)
+        if m.backward.contains(p) { idx.base.insert(m.backward.get(p)?.clone(), n) }
+    } else {
+        if idx.base.contains(p) { return }
+        idx.base.insert(p.clone(), n)
+        if m.forward.contains(p) { idx.head.insert(m.forward.get(p)?.clone(), n) }
+    }
+    idx.rows.push(empty_row())
+}
+
+pub fn by_module(d: Changes) -> Index fails { std.NotFound } {
+    let idx = Index { base: Map.new(), head: Map.new(), rows: [] }
+    for p in d.modules.added.keys() { register(mut idx, d.modules, p, true)? }
+    for p in d.modules.removed.keys() { register(mut idx, d.modules, p, false)? }
+    for p in d.modules.moved.keys() { register(mut idx, d.modules, p, false)? }
+    for e in d.added.values() {
+        register(mut idx, d.modules, e.source, true)?
+        register(mut idx, d.modules, e.target, true)?
+        let u = idx.head.get(e.source)?
+        let v = idx.head.get(e.target)?
+        idx.rows[u].added.outgoing.push(e.target.clone())
+        idx.rows[v].added.incoming.push(e.source.clone())
+    }
+    for e in d.removed.values() {
+        register(mut idx, d.modules, e.source, false)?
+        register(mut idx, d.modules, e.target, false)?
+        let u = idx.base.get(e.source)?
+        let v = idx.base.get(e.target)?
+        idx.rows[u].removed.outgoing.push(e.target.clone())
+        idx.rows[v].removed.incoming.push(e.source.clone())
+    }
+    idx
+}

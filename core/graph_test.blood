@@ -1,4 +1,4 @@
-namespace guard
+namespace guard.core
 
 test "ignores_order_and_duplicates" {
     let g = build(["a", "a"], [edge("a", "a"), edge("a", "a")])?
